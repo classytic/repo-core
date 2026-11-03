@@ -20,6 +20,16 @@
  *    `CursorExpiredError` and resyncs.
  */
 
+export {
+  type ReadyFrame,
+  type ResyncFrame,
+  type ResyncReason,
+  type RetryFrame,
+  type RevokedFrame,
+  STREAM_FRAMES,
+  type StreamFrameName,
+} from './stream-frames.js';
+
 // ============================================================================
 // Entries
 // ============================================================================

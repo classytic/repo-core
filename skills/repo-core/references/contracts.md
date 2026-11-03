@@ -55,6 +55,7 @@ Kinds: `errorKind(code, status?)` returns `validation`, `unauthorized`, `forbidd
 append joins the session. Replay a stream by setting the SSE `id:` to `entry.cursor` and paging `since(lastEventId)` while `hasMore`; poll `since` as
 the live source too (or subscribe first, buffer, replay, drop buffered entries with `cursor <=` the last replayed), so the hand-off has no gap.
 Delivery is at-least-once: apply by `(scope, docId, version)`, ignore a version that is not newer.
+Control frames of that stream (`ready`, `resync`, `revoked`, `retry`; none carries an `id:`) are named by `STREAM_FRAMES` with the payload types `ReadyFrame` / `ResyncFrame` / `RevokedFrame` / `RetryFrame`, so a server and its client import one vocabulary.
 Read options come from the server, never the request: a tenant reader fails closed without a `tenantId` (`tenantId: undefined` reads every
 tenant), `scopes` / `sharedScopes` come from server config, and a platform view (no `tenantId`) is a separately gated branch.
 Resync signals: `isCursorExpiredError(err)`, and (for `MemoryChangeLogStore` and mongokit, which mint 16-digit zero-padded cursors) a cursor that

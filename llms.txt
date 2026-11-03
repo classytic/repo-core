@@ -10,7 +10,7 @@ Contract layer under mongokit, sqlitekit and arc. No root import: use subpaths (
 | Throw an HTTP error | `createError`, `isHttpError` |
 | Error code vocabulary | `ERROR_CODES`, `ARC_ERROR_CODES`, `CURSOR_ERROR_CODES` |
 | Error kind from code or status | `errorKind`, `ERROR_KIND_BY_CODE` |
-| Change feed for sync or SSE replay | `ChangeLogStore`, `MemoryChangeLogStore`, `isCursorExpiredError` from `@classytic/repo-core/sync` |
+| Change feed for sync or SSE replay | `ChangeLogStore`, `MemoryChangeLogStore`, `isCursorExpiredError`, `STREAM_FRAMES` (+ frame types) from `@classytic/repo-core/sync` |
 | Duplicate key to 409 | `toDuplicateKeyHttpError` |
 | Query string to filter, sort, page | `parseUrl` from `@classytic/repo-core/query-parser` |
 | Filters and sort to URL params (client side) | `formatQuery`, `stringifyQuery` from `@classytic/repo-core/query-parser` |

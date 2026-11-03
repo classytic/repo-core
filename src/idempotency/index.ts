@@ -748,11 +748,13 @@ export async function runIdempotent<TValue>(
 
   const { leaseToken } = claim;
   let current: IdempotencyClaim<TValue> = claim;
+  let checkpointAttempted = false;
   const checkpoint = async (
     progress: Readonly<Record<string, unknown>>,
     callOptions?: IdempotencyStoreCallOptions,
   ): Promise<void> => {
     const next = { ...current, progress: { ...current.progress, ...progress } };
+    checkpointAttempted = true;
     if (!(await store.swap(identity, leaseToken, next, callOptions ?? storeOptions))) {
       throw new IdempotencyError(
         'LEASE_LOST',
@@ -772,10 +774,20 @@ export async function runIdempotent<TValue>(
       checkpoint,
     });
   } catch (error) {
-    let disposition: FailureDisposition = options.classifyFailure?.(error) ?? { kind: 'transient' };
-    if (disposition.kind === 'transient' && current.progress !== undefined)
-      disposition = { kind: 'ambiguous' };
     try {
+      // Recover from persisted facts: a checkpoint may have rolled back with
+      // its transaction, or committed before its acknowledgement was lost.
+      if (checkpointAttempted) {
+        const persisted = await store.get<TValue>(identity, storeOptions);
+        if (!persisted || persisted.state !== 'in_flight' || persisted.leaseToken !== leaseToken)
+          throw new IdempotencyError('LEASE_LOST', 'The failed attempt no longer owns its claim.');
+        current = persisted;
+      }
+      let disposition: FailureDisposition = options.classifyFailure?.(error) ?? {
+        kind: 'transient',
+      };
+      if (disposition.kind === 'transient' && current.progress !== undefined)
+        disposition = { kind: 'ambiguous' };
       if (disposition.kind === 'terminal') {
         const failed = completeClaim(current, {
           leaseToken,

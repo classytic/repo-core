@@ -4,6 +4,18 @@ All notable changes to `@classytic/repo-core` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.38.0] - 2026-11-03
+
+### Fixed - `runIdempotent` recovers a failed run from the persisted claim, not from its own memory of checkpoints
+
+- A checkpoint written inside the command's database transaction (`checkpoint(progress, { session })`) rolls back with that transaction when the command throws, but `runIdempotent` still held the progress in memory and marked the claim `ambiguous`, so a retry would resume from progress that no longer existed. After a failure with a checkpoint attempted it now re-reads the claim and classifies from what persisted: a rolled-back checkpoint leaves the claim retryable (released), and a checkpoint that committed but lost its acknowledgement is kept (`ambiguous`, progress preserved).
+- If the claim cannot be read back, or no longer belongs to this attempt, the claim is left to lapse with its lease and the command's own error is still the one thrown. Runs that never checkpoint are unchanged.
+
+### Added - `STREAM_FRAMES` and the stream frame types (`./sync`)
+
+- The control-frame vocabulary of a resumable SSE stream, owned here so the server (`@classytic/arc` replay hub) and the client (`@classytic/arc-next/sse`) cannot drift: `STREAM_FRAMES` (`READY`, `RESYNC`, `REVOKED`, `RETRY`), `StreamFrameName`, `ResyncReason`, `ReadyFrame`, `ResyncFrame`, `RevokedFrame`, `RetryFrame`.
+- Additive; nothing existing changes. arc and arc-next each carried a copy of these (their `retry` docs had drifted: "reconnect at once" vs "after a random 0-500 ms wait"); both become re-exports of this once their repo-core floor includes this release.
+
 ## [0.37.0] - 2026-11-03
 
 ### Changed - dev toolchain
