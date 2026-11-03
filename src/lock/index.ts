@@ -91,6 +91,24 @@ export interface LockAdapter {
   ): Promise<{ token: number } | null> | { token: number } | null;
 
   /**
+   * Optional acquire WITH its outcome — same atomic semantics as
+   * `tryAcquire` (take a free or lapsed lock, or extend one's own), but
+   * the answer says who held the lock before and who holds it now, from
+   * the SAME atomic step. A caller that records a change of holder
+   * (leader election, a "master" role) needs no `inspect` before or
+   * after, so there is no window in which the holder it read is not the
+   * one it replaced.
+   *
+   * Feature-detect it (`adapter.acquire?.(...)`); adapters that cannot
+   * read the prior state atomically omit it. `tryAcquire` is unchanged.
+   */
+  acquire?(
+    name: string,
+    holderId: string,
+    leaseMs: number,
+  ): Promise<LockAcquisition> | LockAcquisition;
+
+  /**
    * Release the lock if held by `holderId`. Returns `true` on actual
    * release, `false` when the lock isn't held by this holder. Safe
    * to call without ever having acquired (returns `false`).
@@ -120,6 +138,25 @@ export interface LockState {
   acquiredAt: Date;
   /** Fencing token of the current holder, when the adapter fences. */
   token?: number;
+}
+
+/** Outcome of `LockAdapter.acquire`, read from the same atomic step that took (or kept) the lock. */
+export interface LockAcquisition {
+  /** `true` when the caller holds the lock after this call (fresh, takeover or extension). */
+  acquired: boolean;
+  /** The holder after this call: the caller when acquired, else the live holder that kept it. */
+  holder: string;
+  /**
+   * The holder the lock had before this call, when it had one: the caller
+   * itself on an extension, another holder on a takeover of its lapsed
+   * lease. Absent when the lock was free (never taken, released, or its
+   * lapsed record already gone). Only set when `acquired`.
+   */
+  previousHolder?: string;
+  /** Since when `holder` holds the lock (kept across its extensions). */
+  acquiredAt: Date;
+  /** When `holder`'s lease ends. */
+  expiresAt: Date;
 }
 
 /** Adapter-construction options that every backend shares. */
@@ -197,6 +234,34 @@ export function createMemoryLockAdapter(options: BaseLockAdapterOptions = {}): L
         token,
       });
       return { token };
+    },
+
+    acquire(name, holderId, leaseMs) {
+      const ms = leaseMs > 0 ? leaseMs : defaultLeaseMs;
+      const now = Date.now();
+      // The raw entry, lapsed or not: a lapsed holder is the `previousHolder` of a takeover.
+      const prior = store.get(name);
+      const live = prior && prior.expiresAt > now ? prior : undefined;
+      if (live && live.holder !== holderId) {
+        return {
+          acquired: false,
+          holder: live.holder,
+          acquiredAt: new Date(live.acquiredAt),
+          expiresAt: new Date(live.expiresAt),
+        };
+      }
+      const token = live ? live.token : (fenceSeq.get(name) ?? 0) + 1;
+      if (!live) fenceSeq.set(name, token);
+      // Same holder keeps `acquiredAt` (even past expiry, as the Mongo adapter does).
+      const acquiredAt = prior && prior.holder === holderId ? prior.acquiredAt : now;
+      store.set(name, { holder: holderId, expiresAt: now + ms, acquiredAt, token });
+      return {
+        acquired: true,
+        holder: holderId,
+        ...(prior ? { previousHolder: prior.holder } : {}),
+        acquiredAt: new Date(acquiredAt),
+        expiresAt: new Date(now + ms),
+      };
     },
 
     release(name, holderId) {

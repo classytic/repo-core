@@ -118,6 +118,23 @@ export class CursorExpiredError extends Error {
   }
 }
 
+/**
+ * Duck-typed {@link CursorExpiredError} check that survives two repo-core copies in one
+ * dependency graph, where `instanceof` silently fails across the boundary. A feed reader
+ * treats a match as "resync from the head"; any other `since` failure is not a resync.
+ */
+export function isCursorExpiredError(err: unknown): err is CursorExpiredError {
+  if (err instanceof CursorExpiredError) return true;
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { name?: unknown; message?: unknown; cursor?: unknown; horizon?: unknown };
+  return (
+    e.name === 'CursorExpiredError' &&
+    typeof e.message === 'string' &&
+    typeof e.cursor === 'string' &&
+    typeof e.horizon === 'string'
+  );
+}
+
 // ============================================================================
 // Reference implementation — in-memory, single process (tests / dev)
 // ============================================================================

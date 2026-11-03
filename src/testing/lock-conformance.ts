@@ -168,6 +168,65 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
       });
     });
 
+    describe('acquire (optional)', () => {
+      it('a free lock: acquired, no previous holder', async () => {
+        if (!adapter.acquire) return;
+        const got = await adapter.acquire('cron.outbox', A, 5_000);
+        expect(got.acquired).toBe(true);
+        expect(got.holder).toBe(A);
+        expect(got.previousHolder).toBeUndefined();
+        expect(got.acquiredAt).toBeInstanceOf(Date);
+        expect(got.expiresAt.getTime()).toBeGreaterThan(got.acquiredAt.getTime());
+      });
+
+      it('an extension names the caller as previous holder and keeps acquiredAt', async () => {
+        if (!adapter.acquire) return;
+        const first = await adapter.acquire('cron.outbox', A, 5_000);
+        await sleep(5);
+        const again = await adapter.acquire('cron.outbox', A, 5_000);
+        expect(again).toMatchObject({ acquired: true, holder: A, previousHolder: A });
+        expect(again.acquiredAt.getTime()).toBe(first.acquiredAt.getTime());
+      });
+
+      it('a live lock of another holder: not acquired, reports that holder', async () => {
+        if (!adapter.acquire) return;
+        await adapter.acquire('cron.outbox', A, 5_000);
+        const got = await adapter.acquire('cron.outbox', B, 5_000);
+        expect(got.acquired).toBe(false);
+        expect(got.holder).toBe(A);
+        expect(got.previousHolder).toBeUndefined();
+        expect(await adapter.tryAcquire('cron.outbox', A, 5_000)).toBe(true);
+      });
+
+      it('a takeover of a lapsed lease names the lapsed holder', async () => {
+        if (!adapter.acquire) return;
+        await adapter.acquire('cron.outbox', A, 1);
+        await sleep(10);
+        const got = await adapter.acquire('cron.outbox', B, 5_000);
+        expect(got).toMatchObject({ acquired: true, holder: B, previousHolder: A });
+      });
+
+      it('after a release the lock is free: no previous holder', async () => {
+        if (!adapter.acquire) return;
+        await adapter.acquire('cron.outbox', A, 5_000);
+        await adapter.release('cron.outbox', A);
+        const got = await adapter.acquire('cron.outbox', B, 5_000);
+        expect(got.acquired).toBe(true);
+        expect(got.previousHolder).toBeUndefined();
+      });
+
+      it('parallel acquires: exactly one winner, every loser names it', async () => {
+        if (!adapter.acquire) return;
+        const acquire = adapter.acquire.bind(adapter);
+        const results = await Promise.all(
+          Array.from({ length: 10 }, (_, i) => acquire('contended', `replica-${i}`, 5_000)),
+        );
+        const winners = results.filter((r) => r.acquired);
+        expect(winners).toHaveLength(1);
+        for (const r of results) expect(r.holder).toBe(winners[0]?.holder);
+      });
+    });
+
     describe('post-steal semantics', () => {
       it('the original holder cannot release after a steal', async () => {
         // A acquires, lease expires, B steals — A's release should

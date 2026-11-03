@@ -81,6 +81,21 @@ export function runUsageStoreContract(harness: UsageConformanceHarness): void {
       expect(Object.keys(summary)).toEqual(['storage.egress.bytes']);
     });
 
+    it('kinds named like Object.prototype members are plain counters', async () => {
+      // A summary built on `{}` reads inherited members (`constructor`, `toString`)
+      // as a starting value, and `__proto__` as a prototype setter.
+      await store.increment({ actor: 'org-p', period: '2026-07', kind: 'constructor' }, 2);
+      await store.increment({ actor: 'org-p', period: '2026-07', kind: 'toString' }, 1);
+      await store.increment({ actor: 'org-p', period: '2026-07', kind: '__proto__' }, 3);
+      await store.increment({ actor: 'org-p', period: '2026-07', kind: 'constructor' }, 5);
+      const summary = await store.summary('org-p', '2026-07');
+      expect(Object.entries(summary).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))).toEqual([
+        ['__proto__', 3],
+        ['constructor', 7],
+        ['toString', 1],
+      ]);
+    });
+
     it('returns {} for unknown actors/periods (never throws)', async () => {
       expect(await store.summary('nobody', '2099-01')).toEqual({});
     });

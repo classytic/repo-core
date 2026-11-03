@@ -51,7 +51,7 @@ claim, execute, complete with leases (`leaseMs`, default 30 s), checkpoints (`at
 
 | Subpath | Content |
 |---|---|
-| `/lock` | `LockAdapter`, `createMemoryLockAdapter` |
+| `/lock` | `LockAdapter` (optional `acquire` returns `LockAcquisition`: `{ acquired, holder, previousHolder?, acquiredAt, expiresAt }` from the one atomic step), `createMemoryLockAdapter` |
 | `/usage` | `UsageStore`, `usagePeriod`, `createMemoryUsageStore` |
 | `/sync` | change-log and command-stream store contracts |
 | `/loader` | `createBatchLoader({ batch, maxBatchSize, requireAllResolved })` |

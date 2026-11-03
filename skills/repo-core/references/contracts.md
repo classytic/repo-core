@@ -40,6 +40,28 @@ them into the contract at the edge.
 
 `conservativeMongoIsDuplicateKey` and `conservativeMongoIsTransientConflict` classify raw driver errors when you have no kit repository to ask.
 
+Kinds: `errorKind(code, status?)` returns `validation`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `precondition_failed`, `rate_limited`,
+`unavailable` or `internal`. A catalogued code reads `ERROR_KIND_BY_CODE` (every `ERROR_CODES`, `ARC_ERROR_CODES`, `CURSOR_ERROR_CODES` value plus
+`version_conflict`; `arc.error` is `null`); any other code falls back to a 4xx/5xx status (413, 415, 422 `validation`; 408, 425, 502 `unavailable`;
+410 `not_found`; 423 `conflict`; the rest through `statusToErrorCode`, where any other 4xx is `validation` and any other 5xx `internal`); otherwise
+`undefined`. The kind is the client's next action, so it follows the code's meaning over its status: `arc.auth.revocation_check_failed` (401) is
+`unavailable`, `arc.jobs.policy_unsupported` (403) is `internal`, `idempotency_conflict` / `arc.idempotency_conflict` (409) are `rate_limited`
+(retry the same request, same key). Branch UI and retry on the kind, specific flows on the code.
+
+## Change feed (`/sync`)
+
+`ChangeLogStore`: `append(entry, { session })`, `since(cursor, { tenantId, scopes, sharedScopes, limit })` returning `{ changes, cursor, hasMore }`,
+`latestCursor`, optional `prune`. Rules: opaque cursors in commit order; `since` is exclusive (`''` = from the beginning); deletes are tombstones;
+append joins the session. Replay a stream by setting the SSE `id:` to `entry.cursor` and paging `since(lastEventId)` while `hasMore`; poll `since` as
+the live source too (or subscribe first, buffer, replay, drop buffered entries with `cursor <=` the last replayed), so the hand-off has no gap.
+Delivery is at-least-once: apply by `(scope, docId, version)`, ignore a version that is not newer.
+Read options come from the server, never the request: a tenant reader fails closed without a `tenantId` (`tenantId: undefined` reads every
+tenant), `scopes` / `sharedScopes` come from server config, and a platform view (no `tenantId`) is a separately gated branch.
+Resync signals: `isCursorExpiredError(err)`, and (for `MemoryChangeLogStore` and mongokit, which mint 16-digit zero-padded cursors) a cursor that
+fails `/^(\d{16})?$/` or is greater than the unfiltered `latestCursor()`. On resync, take the head before the client reloads its snapshot. Any other
+`since` error is a failure: log it, send a fixed `{ code, message }`, never the error text (it can embed the raw cursor or driver details). Neither
+store prunes or throws the expired error, so cap the replay length. Conformance: `runChangeLogStoreConformance` (`/testing`).
+
 ## Query grammar (`/query-parser`)
 
 `parseUrl(input, options)` accepts `URLSearchParams`, an iterable of pairs, or a record. Result: `{ filter, limit, sort?, select?, populate?, page?, after?, search? }`.

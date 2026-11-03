@@ -54,6 +54,16 @@ import { type CacheAdapter, stableStringify, createMemoryCacheAdapter } from '@c
 import { toErrorContract, statusToErrorCode, ERROR_CODES, createError, conservativeMongoIsDuplicateKey } from '@classytic/repo-core/errors';
 import type { HttpError, ErrorContract, ErrorDetail, ErrorCode } from '@classytic/repo-core/errors';
 
+// Error kinds: one coarse class per wire code (validation, unauthorized, forbidden,
+// not_found, conflict, precondition_failed, rate_limited, unavailable, internal).
+// `errorKind(code, status?)` reads the table first, then falls back to the status.
+import { errorKind, ERROR_KIND_BY_CODE, type ErrorKind } from '@classytic/repo-core/errors';
+
+// Change feed: the ChangeLogStore contract a sync engine or a replaying SSE stream
+// reads, plus the in-memory reference store. See "Change feed for realtime replay".
+import { MemoryChangeLogStore, CursorExpiredError, isCursorExpiredError } from '@classytic/repo-core/sync';
+import type { ChangeLogStore, ChangeEntry, ChangesSinceOptions, ChangesPage } from '@classytic/repo-core/sync';
+
 // Schema generator interface — kits ship `SchemaGenerator<TModel>` + the
 // compile-time conformance assertion; arc adapters are typed against it.
 import type { SchemaGenerator, SchemaGeneratorContext } from '@classytic/repo-core/schema';
@@ -202,6 +212,57 @@ fails the operation; transport failures route to the `error:events` hook.
 > `eventStrategy: 'auto'` emits. Wiring BOTH the repo-level bridge and arc
 > auto events for one resource double-publishes silently (arc's dual-publish
 > dev-warn cannot see the repo layer). Pick one layer per resource.
+
+## Change feed for realtime replay
+
+`@classytic/repo-core/sync` exports the `ChangeLogStore` contract: an append-only, commit-ordered feed of document changes. A sync engine pulls it; a server-sent-events stream can replay it, so a client that reconnects with `Last-Event-ID` (an entry's `cursor`) gets every change after that cursor, as each document's latest state if the feed was compacted. `MemoryChangeLogStore` is the reference store; mongokit's `createChangeLogStore` is the durable one. Prove a store with `runChangeLogStoreConformance` from `@classytic/repo-core/testing`.
+
+Every store honors four rules, and a fifth if it prunes:
+
+1. Cursors are opaque, totally ordered per store, in commit order. Never checkpoint past an entry that commits later.
+2. `append(entry, { session })` joins the caller's transaction, so the feed entry commits with the business write.
+3. Deletes are tombstones (`op: 'delete'`, no `doc`), never gaps.
+4. `since(cursor)` is exclusive of `cursor` (`''` means from the beginning) and returns entries in cursor order; page while `hasMore`, echoing the returned `cursor`.
+5. A store that implements the optional `prune(before)` keeps the latest state per document and returns the new horizon; a cursor older than it gets `CursorExpiredError`.
+
+```ts
+import { isCursorExpiredError, type ChangeLogStore, type ChangesSinceOptions } from '@classytic/repo-core/sync';
+
+// MemoryChangeLogStore and mongokit only: 16-digit cursors, or '' for "from the beginning".
+const CURSOR = /^(\d{16})?$/;
+
+type Read = Pick<ChangesSinceOptions, 'tenantId' | 'scopes' | 'sharedScopes'>;
+
+// One pass: every entry after `from`, in cursor order. Call it on connect with Last-Event-ID,
+// then on every wake-up (a timer, or a "feed changed" ping) with the cursor it returned.
+// The feed is the only source of events, so the hand-off from replay to live has no gap.
+async function pump(store: ChangeLogStore, from: string, read: Read, send: (e: unknown) => void) {
+  // A malformed cursor, or one ahead of the head (a restored DB, a restarted memory store, a
+  // forged id), resyncs: echoing it back would replay nothing until the sequence caught up.
+  if (!CURSOR.test(from) || from > (await store.latestCursor())) return { resync: true } as const;
+  let cursor = from;
+  try {
+    for (;;) {
+      const page = await store.since(cursor, { ...read, limit: 500 });
+      for (const entry of page.changes) send(entry); // SSE `id:` = entry.cursor
+      cursor = page.cursor;
+      if (!page.hasMore) return { cursor } as const;
+    }
+  } catch (err) {
+    if (isCursorExpiredError(err)) return { resync: true } as const;
+    throw err; // a failure, not a resync: see "Errors" below
+  }
+}
+```
+
+- **Who may read what.** Build `read` on the server, never from the request. A tenant reader takes `tenantId` from the authenticated scope and **fails closed** when there is none: `since` with `tenantId: undefined` returns every tenant's entries in both stores, so a user with no organization selected would stream everyone's data. `scopes` and `sharedScopes` widen the read (`sharedScopes` adds other tenants' entries in those scopes), so they come from server config or a server-side allowlist. A platform-view reader (no `tenantId`) is a separate, explicitly gated branch, such as an elevated or platform scope.
+- **Resync.** Take the head with `latestCursor(read)` **before** the client reloads its snapshot and send it as the new `id:`; continuing from it may repeat entries the snapshot already has, which is safe (next point). Capturing the head after the snapshot loses the entries committed in between. `CursorExpiredError` (checked with `isCursorExpiredError`, which matches by `name`, so it survives two repo-core copies in one graph) and a cursor that fails the check above are the resync signals.
+- **At-least-once.** Across reconnects and resyncs a client can see an entry twice. Apply entries by `(scope, docId, version)` and ignore one whose `version` is not newer than the one held.
+- **Live events.** If the hub pushes live events from somewhere other than the feed (arc events, a pub/sub message), they carry no feed cursor and the SSE `id:` cannot stay consistent. Either poll `since` as the live source (above), or subscribe to live feed entries first, buffer them, replay, then drop buffered entries whose `cursor` is `<=` the last replayed one.
+- **Errors.** Any other `since` error is a failure: log the cause on the server, send a fixed `{ code, message }` (for example `internal_error` with a static message) and close. Never echo the error: `CursorExpiredError` and mongokit's cursor errors embed the client's raw cursor, and driver errors can name collections, indexes and query shapes.
+- **Fixed-width cursors.** `MemoryChangeLogStore` and mongokit mint 16-digit zero-padded sequence numbers, so `CURSOR` and plain string comparison work for them. Other stores may not: treat cursors as opaque unless you know the store. Compare against the unfiltered `latestCursor()`: a filtered head can sit behind a cursor a `sharedScopes` reader legitimately holds.
+- **No pruning in memory or mongokit.** `MemoryChangeLogStore` has no `prune`, so it never throws `CursorExpiredError`; use it for tests and dev, not to prove the resync path. Its sequence restarts at zero with the process. mongokit's store compacts with `compactSuperseded` (no horizon) and does not throw it either, so a reader should also cap how far back it replays.
+- **Latest state, not every transition.** After `prune` (or mongokit's `compactSuperseded`) a replay yields each document's latest entry. A reader that needs every transition must not compact that scope.
 
 ## Typed result extras
 

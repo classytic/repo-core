@@ -20,6 +20,8 @@ The contract layer under every kit. Zero runtime dependencies, tree-shakeable, s
 | Error JSON body | `toErrorContract` -> `ErrorContract` (`/errors`) |
 | Throwable HTTP error | `createError`, `isHttpError` |
 | Status to code | `statusToErrorCode`, `ERROR_CODES` |
+| Code to kind (validation, retry later, sign in) | `errorKind`, `ERROR_KIND_BY_CODE` |
+| Change feed for sync or SSE replay | `ChangeLogStore`, `MemoryChangeLogStore`, `isCursorExpiredError` (`/sync`) |
 | Duplicate key to 409 | `toDuplicateKeyHttpError`, `DUPLICATE_KEY_DETAIL_CODE` |
 | Version conflict | `VersionConflictError`, `isVersionConflictError` |
 | Query string to filter, sort, page, select | `parseUrl` (`/query-parser`) |

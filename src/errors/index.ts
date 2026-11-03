@@ -33,6 +33,12 @@ export {
   type ToDuplicateKeyHttpErrorOptions,
   toDuplicateKeyHttpError,
 } from './duplicate-key.js';
+export {
+  type ClassifiedErrorCode,
+  ERROR_KIND_BY_CODE,
+  type ErrorKind,
+  errorKind,
+} from './kind.js';
 export { errorContractSchema, errorDetailSchema } from './schema.js';
 export type {
   DuplicateKeyMeta,

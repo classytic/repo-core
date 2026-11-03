@@ -4,6 +4,42 @@ All notable changes to `@classytic/repo-core` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.37.0] - 2026-11-03
+
+### Changed - dev toolchain
+
+TypeScript 7-era toolchain: tsdown 0.23, vitest 5, Biome 2.6. No runtime change.
+
+### Added - usage contract scenario: kinds named like `Object.prototype` members (`./testing`)
+
+- `runUsageStoreContract` gains "kinds named like Object.prototype members are plain counters": `constructor`, `toString` and `__proto__` are summed as own keys. A store that sums into `{}` read the inherited member as its starting value (mongokit's did; fixed in mongokit [Unreleased]). The memory reference passes unchanged. Test: `tests/unit/usage/memory-conformance.test.ts`.
+
+### Added - optional `LockAdapter.acquire` and `LockAcquisition` (`./lock`)
+
+- `acquire?(name, holderId, leaseMs)`: the same atomic rule as `tryAcquire` (take a free or lapsed lock, or extend one's own), answering `{ acquired, holder, previousHolder?, acquiredAt, expiresAt }` from the SAME atomic step. `previousHolder` is the holder before the call (the caller on an extension, another holder on a takeover of its lapsed lease, absent when the lock was free); on a refusal `holder` and the times are the live holder's. A caller that records a change of holder (leader election, a "master" role) no longer reads `inspect` first, which left a window where the holder it read was not the one it replaced.
+- Optional, feature-detected (`adapter.acquire?.(...)`); `tryAcquire` is unchanged. `createMemoryLockAdapter` implements it (a lapsed entry is still named as `previousHolder`). `runLockAdapterConformance` gains an "acquire (optional)" group (free, extension keeps `acquiredAt`, refusal names the live holder, takeover names the lapsed holder, release frees, parallel acquirers: one winner named by every loser), skipped for adapters without the method. `@classytic/mongokit/lock` implements it (mongokit [Unreleased]). Tests: `tests/unit/lock/memory-adapter.test.ts`, `tests/unit/lock/memory-conformance.test.ts`.
+- FLOW OCC (G-MON-4): the console's sound-master lease uses mongokit's `acquire` (see mongokit's entry).
+
+### Added - `errorKind` and `ERROR_KIND_BY_CODE` (`./errors`)
+
+- `ErrorKind`: `validation`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `precondition_failed`, `rate_limited`, `unavailable`, `internal`. One coarse class per wire code, naming the client's next action ("fix the input / sign in / retry later"), so a client needs no per-code switch.
+- `ERROR_KIND_BY_CODE` classifies every value of `ERROR_CODES`, `ARC_ERROR_CODES` and `CURSOR_ERROR_CODES`, plus `version_conflict` (`VersionConflictError`). Its type is a mapped type over those unions, so a code added to a catalog without a kind fails typecheck. `arc.error` maps to `null` (arc's fallback for a status it has no code for).
+- `errorKind(code, status?)`: the table entry for a catalogued code; otherwise (domain code, `ARC_REASON_CODES`, `arc.error`, no code) the kind of a 4xx/5xx `status`: 413/415/422 `validation` and 502 `unavailable` (as arc's status family maps them), 408/425 `unavailable`, 410 `not_found`, 423 `conflict`, the rest through `statusToErrorCode`, where a status it does not name is `validation` for a 4xx and `internal` for a 5xx; otherwise `undefined`.
+- The kind follows a code's meaning where its wire status would send the client the wrong way (arc emit sites checked; the wire statuses do not change):
+  - `arc.auth.revocation_check_failed` (a fail-closed 401 for a revocation-store outage) is `unavailable`: signing in again fails the same check.
+  - `arc.jobs.policy_unsupported` (a 403 for a host misconfiguration) is `internal`, like `arc.realtime.unfilterable`. `arc.purge.chunked_required` is `internal` (the adapter lacks `purgeByField`).
+  - `idempotency_conflict` / `arc.idempotency_conflict` (a 409 with `Retry-After`: the same key is still running) are `rate_limited`: retry the same request with the same key after `Retry-After`, never a new key.
+- Additive; nothing existing changes. **arc-next:** once its `@classytic/repo-core` peer floor includes this release it can add a separate kind helper (for example `getErrorKind(error)`); `isValidationError` and the other existing checks must keep matching their exact codes, because `validation` also covers codes that carry no `fieldErrors` (`arc.bad_request`, `arc.payload_too_large`, `repo.cursor.*`, ...).
+- **Migration (replacing a local `errorKind`):** an unknown code returns `undefined`, not `null`; there are nine kinds, so an exhaustive `switch` needs `precondition_failed` and `internal`; the second argument (`status`) classifies codes the table does not know.
+
+### Added - `isCursorExpiredError` (`./sync`)
+
+- Duck-typed `CursorExpiredError` check (`name`, `message`, plus string `cursor` and `horizon`) that survives two repo-core copies in one graph, like `isVersionConflictError`. A feed reader (a replaying SSE hub) treats a match as "resync from the head" and any other `since` failure as an error.
+
+### Docs - the change feed (`./sync`) for realtime replay
+
+- No code change: `ChangeLogStore`, `ChangeEntry`, `ChangesSinceOptions`, `ChangesPage`, `CursorExpiredError` and `MemoryChangeLogStore` were already exported from `./sync`, with `runChangeLogStoreConformance` in `./testing`. README and the skill now document the feed rules for a replaying SSE hub: read options built on the server (a tenant reader fails closed without `tenantId`, which otherwise reads every tenant; `scopes` / `sharedScopes` from server config; platform view gated separately), a gap-free replay-to-live hand-off, at-least-once delivery applied by version, the resync signals (an expired, malformed or ahead-of-head cursor) with the head taken before the snapshot reload, and fixed error bodies that never echo `since` errors.
+
 ## [0.36.0] - 2026-10-29
 
 ### Changed - `where` on `ClaimTransition` / `ClaimVersionTransition` / `TransitionArgs` is `FilterInput`

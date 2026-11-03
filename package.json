@@ -1,6 +1,6 @@
 {
   "name": "@classytic/repo-core",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "Driver-agnostic repository primitives: hooks, Filter IR, operations, pagination, cache contract. Foundation for mongokit, sqlitekit, pgkit, and prismakit. Lean by design — no plugins ship here; each kit owns its own.",
   "type": "module",
   "sideEffects": false,
@@ -184,16 +184,16 @@
     }
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.2",
-    "@biomejs/biome": "^2.5.15",
-    "@classytic/dev-tools": "^0.2.0",
-    "@types/node": "^22.0.0",
-    "@vitest/coverage-v8": "^4.1.4",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "^2.6.4",
+    "@classytic/dev-tools": "^0.2.1",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.0",
     "fast-check": "^4.10.2",
-    "knip": "^6.3.0",
-    "publint": "^0.3.18",
-    "tsdown": "^0.22.14",
+    "knip": "^6.44.1",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.4",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.4"
+    "vitest": "^5.1.0"
   }
 }

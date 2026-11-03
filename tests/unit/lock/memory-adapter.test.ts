@@ -125,3 +125,48 @@ describe('fencing tokens (tryAcquireFenced)', () => {
     expect(await lock.tryAcquire('x', 'other', 1_000)).toBe(false);
   });
 });
+
+describe('createMemoryLockAdapter().acquire (outcome of the atomic step)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('free, extension, refusal and takeover, with the previous holder', () => {
+    const lock = createMemoryLockAdapter();
+    const t0 = Date.now();
+    expect(lock.acquire?.('x', 'A', 1_000)).toEqual({
+      acquired: true,
+      holder: 'A',
+      acquiredAt: new Date(t0),
+      expiresAt: new Date(t0 + 1_000),
+    });
+    vi.advanceTimersByTime(500);
+    expect(lock.acquire?.('x', 'A', 1_000)).toEqual({
+      acquired: true,
+      holder: 'A',
+      previousHolder: 'A',
+      acquiredAt: new Date(t0),
+      expiresAt: new Date(t0 + 1_500),
+    });
+    expect(lock.acquire?.('x', 'B', 1_000)).toEqual({
+      acquired: false,
+      holder: 'A',
+      acquiredAt: new Date(t0),
+      expiresAt: new Date(t0 + 1_500),
+    });
+    vi.advanceTimersByTime(1_001);
+    expect(lock.acquire?.('x', 'B', 1_000)).toEqual({
+      acquired: true,
+      holder: 'B',
+      previousHolder: 'A',
+      acquiredAt: new Date(t0 + 1_501),
+      expiresAt: new Date(t0 + 2_501),
+    });
+    expect(lock.inspect?.('x')?.holder).toBe('B');
+  });
+});
