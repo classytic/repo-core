@@ -922,6 +922,38 @@ export interface AggExecutionHints {
   indexHint?: unknown;
 }
 
+/** One facet of a {@link FacetCountsRequest}: the field to count by and the rows to count. */
+export interface FacetSpec {
+  /** A scalar field; each distinct value (missing reads `null`) becomes one bucket. */
+  field: string;
+  /** Filter IR or kit-native record; the caller has already removed this field's own filter. */
+  filter?: unknown;
+}
+
+/** `StandardRepo.facetCounts` input. */
+export interface FacetCountsRequest {
+  facets: readonly FacetSpec[];
+  /** The list's search term, applied exactly as the kit's `getAll({ search })` applies it. */
+  search?: string;
+  /** Buckets returned per facet, most rows first (ties by value ascending). Positive integer. */
+  limit: number;
+  executionHints?: AggExecutionHints;
+}
+
+export interface FacetBucket {
+  value: unknown;
+  count: number;
+}
+
+/** One facet's buckets; `truncated` when more distinct values exist than `limit`. */
+export interface FacetCounts {
+  buckets: FacetBucket[];
+  truncated: boolean;
+}
+
+/** Keyed by `FacetSpec.field`. */
+export type FacetCountsResult = Record<string, FacetCounts>;
+
 /**
  * Time-unit primitive for bucket sizing. Use `AggDateBucketInterval`
  * (the union below) at API boundaries — this type is the underlying
@@ -2001,6 +2033,14 @@ export interface StandardRepo<TDoc> extends MinimalRepo<TDoc> {
     req: AggRequest,
     options?: QueryOptions,
   ): Promise<AggResult<TRow>>;
+
+  /**
+   * Row counts per distinct value of each facet field, one grouped read per facet, under the
+   * same scope a list read applies (tenant and soft-delete hooks, the kit's time bounds, the
+   * kit's own `search`). Each facet carries its own `filter`, so a caller excludes that field's
+   * own predicate (standard faceting). See {@link FacetCountsRequest}.
+   */
+  facetCounts?(req: FacetCountsRequest, options?: QueryOptions): Promise<FacetCountsResult>;
 
   /**
    * Paginated aggregation. Returns one of two envelope shapes,

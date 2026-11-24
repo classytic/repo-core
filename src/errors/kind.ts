@@ -144,6 +144,9 @@ export const ERROR_KIND_BY_CODE: { readonly [K in ClassifiedErrorCode]: ErrorKin
 
     [A.PAGINATION_INVALID_MODE]: 'validation',
 
+    [A.FACETS_FIELDS_REQUIRED]: 'validation',
+    [A.FACETS_FIELD_NOT_ALLOWED]: 'validation',
+
     // arc: aggregation (400 / 422: narrow the query).
     [A.AGGREGATION_MAX_GROUPS_EXCEEDED]: 'validation',
     [A.AGGREGATION_REQUIRED_FILTER_MISSING]: 'validation',

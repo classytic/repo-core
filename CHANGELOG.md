@@ -4,6 +4,13 @@ All notable changes to `@classytic/repo-core` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added - optional `StandardRepo.facetCounts` and the facet types (`./repository`)
+
+- `facetCounts(req, options)`: row counts per distinct value of each facet field, one grouped read per facet, under the scope a list read applies (`FacetSpec`, `FacetCountsRequest`, `FacetBucket`, `FacetCounts`, `FacetCountsResult`). Additive; a kit that does not implement it is unchanged. arc's resource `facets` route calls it.
+- `ARC_ERROR_CODES.FACETS_FIELDS_REQUIRED` / `FACETS_FIELD_NOT_ALLOWED` (`arc.facets.*`, kind `validation`): the closed codes that route answers a refused request with.
+
 ## [0.38.0] - 2026-11-03
 
 ### Fixed - `runIdempotent` recovers a failed run from the persisted claim, not from its own memory of checkpoints

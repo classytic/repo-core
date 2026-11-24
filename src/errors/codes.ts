@@ -117,6 +117,12 @@ export const ARC_ERROR_CODES = {
   /** HTTP 400 — the `mode` query param is neither `offset` nor `keyset`. */
   PAGINATION_INVALID_MODE: 'arc.pagination.invalid_mode',
 
+  // Facets.
+  /** HTTP 400 — `GET /facets` named no field. */
+  FACETS_FIELDS_REQUIRED: 'arc.facets.fields_required',
+  /** HTTP 400 — `GET /facets` named a field the resource does not declare. */
+  FACETS_FIELD_NOT_ALLOWED: 'arc.facets.field_not_allowed',
+
   // Aggregation.
   AGGREGATION_MAX_GROUPS_EXCEEDED: 'arc.aggregation.max_groups_exceeded',
   AGGREGATION_REQUIRED_FILTER_MISSING: 'arc.aggregation.required_filter_missing',
