@@ -11,7 +11,57 @@
  * the policy layer lives here.
  */
 
-import type { JsonSchema, SchemaBuilderOptions, ValidationResult } from './types.js';
+import type { FieldRules, JsonSchema, SchemaBuilderOptions, ValidationResult } from './types.js';
+
+/**
+ * Flags a dotted rule key (`'items.status'`) may carry: read-side rules arc enforces by path
+ * segment (`_distinct`, `select`, aggregation). Every other flag is applied by top-level name
+ * only, so on a dotted key it would read as enforced while doing nothing.
+ */
+const DOTTED_PATH_FLAGS: ReadonlySet<string> = new Set(['hidden', 'aggregable']);
+
+/** Thrown when a `fieldRules` key names a nested path with a rule that only applies to a top-level field. */
+export class NestedFieldRuleError extends Error {
+  readonly code = 'repo_core.field_rule.nested_path';
+  readonly field: string;
+  readonly flags: string[];
+  constructor(field: string, flags: string[]) {
+    super(
+      `fieldRules['${field}'] sets ${flags.join(', ')} on a nested path. Those rules apply to ` +
+        `top-level fields only, so this one would be silently ignored. Constrain the nested value ` +
+        `in the model schema or in \`create/update.schemaOverrides['${field.split('.')[0]}']\` ` +
+        `(with \`additionalProperties: false\` to refuse a field the client must not send).`,
+    );
+    this.name = 'NestedFieldRuleError';
+    this.field = field;
+    this.flags = flags;
+  }
+}
+
+/**
+ * Refuse a rule no consumer can apply: a dotted key carrying a write or schema rule. Every
+ * helper in this module calls it, so a schema build (resource registration) fails naming the
+ * key. Pinned by `tests/unit/schema/field-rules-nested-path.test.ts`.
+ */
+export function assertFieldRulePaths(fieldRules: FieldRules | undefined): void {
+  if (!fieldRules) return;
+  for (const [field, rule] of Object.entries(fieldRules)) {
+    if (!field.includes('.') || !rule) continue;
+    const flags = Object.entries(rule)
+      .filter(
+        ([flag, value]) => value !== undefined && value !== false && !DOTTED_PATH_FLAGS.has(flag),
+      )
+      .map(([flag]) => flag);
+    if (flags.length > 0) throw new NestedFieldRuleError(field, flags);
+  }
+}
+
+/** The rules of `options`, refused when one names a nested path it cannot reach. */
+function rulesOf(options: SchemaBuilderOptions | undefined): FieldRules {
+  const rules = options?.fieldRules ?? {};
+  assertFieldRulePaths(rules);
+  return rules;
+}
 
 /**
  * Collect the set of fields that must NOT appear in a generated schema.
@@ -41,7 +91,7 @@ export function collectFieldsToOmit(
   options: SchemaBuilderOptions,
   purpose: 'create' | 'update' | 'response',
 ): Set<string> {
-  const rules = options?.fieldRules ?? {};
+  const rules = rulesOf(options);
 
   // Global `excludeFields` applies to every purpose — request bodies AND
   // response. Pre-seed the set so per-purpose logic builds on it.
@@ -102,7 +152,7 @@ export function applyFieldRules(
     }
   }
 
-  const rules = options?.fieldRules ?? {};
+  const rules = rulesOf(options);
   for (const [field, rule] of Object.entries(rules)) {
     if (rule.optional && schema.required) {
       schema.required = schema.required.filter((k) => k !== field);
@@ -122,7 +172,7 @@ export function applyFieldRules(
  */
 export function getImmutableFields(options: SchemaBuilderOptions = {}): string[] {
   const immutable: string[] = [];
-  const rules = options?.fieldRules ?? {};
+  const rules = rulesOf(options);
 
   for (const [field, rule] of Object.entries(rules)) {
     if (rule.immutable || rule.immutableAfterCreate) {
@@ -144,7 +194,7 @@ export function getImmutableFields(options: SchemaBuilderOptions = {}): string[]
  */
 export function getSystemManagedFields(options: SchemaBuilderOptions = {}): string[] {
   const systemManaged: string[] = [];
-  const rules = options?.fieldRules ?? {};
+  const rules = rulesOf(options);
 
   for (const [field, rule] of Object.entries(rules)) {
     if (rule.systemManaged) systemManaged.push(field);
@@ -219,9 +269,9 @@ export function mergeFieldRuleConstraints(
   schemas: Record<string, unknown> | null | undefined,
   schemaOptions?: SchemaBuilderOptions,
 ): void {
+  const rules = rulesOf(schemaOptions);
   if (!schemas || typeof schemas !== 'object') return;
-  const rules = schemaOptions?.fieldRules;
-  if (!rules || Object.keys(rules).length === 0) return;
+  if (Object.keys(rules).length === 0) return;
 
   for (const slot of ['createBody', 'updateBody', 'response'] as const) {
     const slotSchema = (schemas as AnyObj)[slot];

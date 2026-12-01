@@ -6,12 +6,13 @@
  * scope-tag extractor that arc + multi-tenant plugins call on every
  * request.
  *
- * Bench-only file. Skipped in `vitest run`; runs under `vitest bench`.
+ * Bench-only file. Runs only under `npm run bench`.
  */
 
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
 import { buildCacheKey, extractScopeTags } from '../../src/cache/keys.js';
 import { stableStringify } from '../../src/cache/stable-stringify.js';
+import { bench } from './register.js';
 
 const typicalParams = {
   filter: { status: 'active', tenant: 'acme' },

@@ -1,6 +1,6 @@
 {
   "name": "@classytic/repo-core",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "description": "Driver-agnostic repository primitives: hooks, Filter IR, operations, pagination, cache contract. Foundation for mongokit, sqlitekit, pgkit, and prismakit. Lean by design — no plugins ship here; each kit owns its own.",
   "type": "module",
   "sideEffects": false,
@@ -159,7 +159,7 @@
     "test:e2e": "vitest run --project e2e",
     "test:all": "vitest run",
     "test:watch": "vitest --project unit --project integration",
-    "bench": "vitest bench --run --project bench",
+    "bench": "vitest bench --run --config vitest.bench.config.ts",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "lint": "biome check src tests",

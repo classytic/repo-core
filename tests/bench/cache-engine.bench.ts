@@ -6,18 +6,14 @@
  * call but the engine's own overhead is unchanged. Use these as a
  * floor for "what the engine adds on top of the adapter" reasoning.
  *
- * Bench-only file. Skipped in `vitest run`; runs under `vitest bench`.
- *
- * NOTE: vitest 4's bench mode does NOT execute `beforeAll` / `beforeEach`
- * hooks. We initialize all bench state at module load (top-level await
- * is fine — vitest awaits the bench file before running) and reuse it
- * across the bench loop bodies.
+ * Bench-only file. Runs only under `npm run bench`.
  */
 
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
 import { CacheEngine } from '../../src/cache/engine.js';
 import { createMemoryCacheAdapter } from '../../src/cache/memory-adapter.js';
 import { type ResolvedCacheOptions, resolveCacheOptions } from '../../src/cache/options.js';
+import { bench } from './register.js';
 
 function resolved(o: Record<string, unknown> = {}): ResolvedCacheOptions {
   return resolveCacheOptions(o, undefined, undefined);
@@ -30,7 +26,7 @@ const fiveTagOpts = resolved({
   tags: ['org:abc123', 'user:42', 'orders', 'list', 'page:1'],
 });
 
-// ── Read-path engines (top-level setup; bench mode skips beforeAll) ──
+// ── Read-path engines (top-level setup) ──
 
 const engineHit = new CacheEngine(createMemoryCacheAdapter());
 await engineHit.set('hot-key', { id: 1, name: 'sample', items: [1, 2, 3] }, noTagOpts);

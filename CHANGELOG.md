@@ -4,6 +4,12 @@ All notable changes to `@classytic/repo-core` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.40.0 — 2026-11-30
+
+### Changed - a dotted `fieldRules` key with a write or schema rule is refused (`./schema`)
+
+- `fieldRules['items.status'] = { systemManaged: true }` (or `immutable`, `optional`, `nullable`, a value constraint, any unrecognised flag) now throws `NestedFieldRuleError` (`code: 'repo_core.field_rule.nested_path'`) from every helper that reads rules (`collectFieldsToOmit`, `mergeFieldRuleConstraints`, `getImmutableFields`, `getSystemManagedFields`, `validateUpdateBody`), so the schema build at resource registration fails naming the key. Those rules apply by top-level name only and were silently ignored. `hidden` / `aggregable` on a dotted key stay allowed (arc enforces them by path segment). New exports: `assertFieldRulePaths`, `NestedFieldRuleError`. Consumer action: move a nested constraint into the model schema or `create/update.schemaOverrides` of the parent field. Test: `tests/unit/schema/field-rules-nested-path.test.ts`.
+
 ## 0.39.0 - 2026-11-27
 
 ### Added - optional `StandardRepo.facetCounts` and the facet types (`./repository`)

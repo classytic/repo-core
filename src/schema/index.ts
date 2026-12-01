@@ -18,11 +18,13 @@
 export {
   applyFieldRules,
   applyNullable,
+  assertFieldRulePaths,
   collectFieldsToOmit,
   getImmutableFields,
   getSystemManagedFields,
   isFieldUpdateAllowed,
   mergeFieldRuleConstraints,
+  NestedFieldRuleError,
   validateUpdateBody,
 } from './field-rules.js';
 export type { SchemaGenerator, SchemaGeneratorContext } from './generator.js';
