@@ -43,6 +43,7 @@ export type {
   AggregatePaginationResultCore,
   AnyPaginationResult,
   BareListResult,
+  CountStrategy,
   CursorPayload,
   DecodedCursor,
   KeysetPaginationResult,

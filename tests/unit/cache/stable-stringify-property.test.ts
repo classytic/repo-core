@@ -305,7 +305,7 @@ describe('stableStringify — reserved-name keys', () => {
       writable: true,
       configurable: true,
     });
-    c.z = 9;
+    c['z'] = 9;
     expect(stableStringify(b)).toBe(stableStringify(c));
   });
 });
@@ -313,7 +313,7 @@ describe('stableStringify — reserved-name keys', () => {
 describe('stableStringify — circular references', () => {
   it('throws (does not infinite-loop) on a directly self-referential object', () => {
     const a: Record<string, unknown> = { x: 1 };
-    a.self = a;
+    a['self'] = a;
     // The current implementation has no cycle guard; a recursive walk of a
     // self-reference will exceed the call stack. We assert it throws rather
     // than hangs — callers are expected to pre-sanitize.

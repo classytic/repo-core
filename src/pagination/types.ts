@@ -13,6 +13,16 @@ export type SortDirection = 1 | -1;
 /** Sort specification keyed by field path. */
 export type SortSpec = Record<string, SortDirection>;
 
+/**
+ * How an offset page answers `total`:
+ * - `'exact'`: count every matching row.
+ * - `'none'`: no count; `total` and `pages` are 0, `hasNext` comes from a `limit + 1` read.
+ * - `'capped'`: count at most `countLimit` rows; a `total` at the ceiling is a floor and the
+ *   kit reports `totalIsEstimate: true`. A kit with no bounded count answers exactly with
+ *   `totalIsEstimate: false`, which is a correct answer to a capped request.
+ */
+export type CountStrategy = 'exact' | 'none' | 'capped';
+
 /** Global pagination configuration, configured once per repository. */
 export interface PaginationConfig {
   /** Default documents per page when caller omits `limit`. Default: 10. */

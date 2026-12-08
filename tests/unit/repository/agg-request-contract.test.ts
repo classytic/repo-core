@@ -28,7 +28,7 @@ describe('AggRequest — type contract', () => {
       sort: { revenue: -1 },
       limit: 100,
     };
-    expect(req.measures.count?.op).toBe('count');
+    expect(req.measures['count']?.op).toBe('count');
   });
 
   it('accepts `lookups: LookupSpec[]` for joined aggregates', () => {
@@ -64,7 +64,7 @@ describe('AggRequest — type contract', () => {
         avgBasePrice: { op: 'avg', field: 'product.basePrice' },
       },
     };
-    expect(req.measures.avgBasePrice?.op).toBe('avg');
+    expect(req.measures['avgBasePrice']?.op).toBe('avg');
   });
 
   it('lookups field is optional (existing scalar aggregations unaffected)', () => {

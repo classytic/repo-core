@@ -69,7 +69,7 @@ export function isPaginatedResult<TDoc>(input: unknown): input is AnyPaginationR
  *
  * Overloads keep the return type tight:
  *   - bare array  → {@link BareListResult}
- *   - paginated   → {@link PaginatedResult} (preserves method discriminant)
+ *   - paginated   → the input's own envelope type (keeps `method` and any extras)
  *
  * The mutable-array overload widens to `TDoc[]` because that's the most
  * common server input (kit results return `TDoc[]` for `docs`); the
@@ -77,9 +77,9 @@ export function isPaginatedResult<TDoc>(input: unknown): input is AnyPaginationR
  */
 export function toCanonicalList<TDoc>(input: TDoc[]): BareListResult<TDoc>;
 export function toCanonicalList<TDoc>(input: readonly TDoc[]): BareListResult<TDoc>;
-export function toCanonicalList<TDoc, TExtra extends Record<string, unknown>>(
-  input: AnyPaginationResult<TDoc, TExtra>,
-): PaginatedResult<TDoc, TExtra>;
+export function toCanonicalList<TResult extends AnyPaginationResult<unknown>>(
+  input: TResult,
+): TResult;
 export function toCanonicalList<TDoc>(
   input: readonly TDoc[] | AnyPaginationResult<TDoc>,
 ): PaginatedResult<TDoc>;

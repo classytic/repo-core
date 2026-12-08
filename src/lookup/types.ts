@@ -26,6 +26,7 @@
 
 import type { Filter } from '../filter/types.js';
 import type {
+  CountStrategy,
   KeysetPaginationResultCore,
   OffsetPaginationResultCore,
 } from '../pagination/types.js';
@@ -169,9 +170,10 @@ export interface LookupPopulateOptions<TBase = unknown> {
    * `'none'` skips the count entirely — the envelope reports
    * `total: 0`, `pages: 0`, and derives `hasNext` from a `LIMIT N+1`
    * peek on the data query. Use `'none'` for infinite-scroll UI where
-   * the total is never rendered.
+   * the total is never rendered. `'capped'` may bound the count (see
+   * {@link CountStrategy}); a kit that cannot answers exactly.
    */
-  countStrategy?: 'exact' | 'none';
+  countStrategy?: CountStrategy;
 
   /**
    * Transaction session, same semantics as every other read. Mongokit

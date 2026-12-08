@@ -167,6 +167,8 @@ export interface BaseLockAdapterOptions {
    * value sized to their cron interval; the default is a safety net.
    */
   defaultLeaseMs?: number;
+  /** Clock for lease arithmetic, epoch ms. Default `Date.now`; a test injects a manual clock so a lease lapses by `advance`, not by sleeping. */
+  now?: () => number;
 }
 
 // ─── Reference: in-memory adapter ────────────────────────────────────────
@@ -188,7 +190,7 @@ export interface BaseLockAdapterOptions {
  * gets from its database's atomic upsert.
  */
 export function createMemoryLockAdapter(options: BaseLockAdapterOptions = {}): LockAdapter {
-  const { defaultLeaseMs = 30_000 } = options;
+  const { defaultLeaseMs = 30_000, now: clock = () => Date.now() } = options;
   const store = new Map<
     string,
     { holder: string; expiresAt: number; acquiredAt: number; token: number }
@@ -216,7 +218,7 @@ export function createMemoryLockAdapter(options: BaseLockAdapterOptions = {}): L
 
     tryAcquireFenced(name, holderId, leaseMs) {
       const ms = leaseMs > 0 ? leaseMs : defaultLeaseMs;
-      const now = Date.now();
+      const now = clock();
       const live = readLive(name, now);
       if (live && live.holder !== holderId) return null;
       // Token increments on every CHANGE of holder; an extension by the
@@ -238,7 +240,7 @@ export function createMemoryLockAdapter(options: BaseLockAdapterOptions = {}): L
 
     acquire(name, holderId, leaseMs) {
       const ms = leaseMs > 0 ? leaseMs : defaultLeaseMs;
-      const now = Date.now();
+      const now = clock();
       // The raw entry, lapsed or not: a lapsed holder is the `previousHolder` of a takeover.
       const prior = store.get(name);
       const live = prior && prior.expiresAt > now ? prior : undefined;
@@ -265,14 +267,14 @@ export function createMemoryLockAdapter(options: BaseLockAdapterOptions = {}): L
     },
 
     release(name, holderId) {
-      const live = readLive(name, Date.now());
+      const live = readLive(name, clock());
       if (!live || live.holder !== holderId) return false;
       store.delete(name);
       return true;
     },
 
     inspect(name) {
-      const live = readLive(name, Date.now());
+      const live = readLive(name, clock());
       if (!live) return null;
       return {
         name,

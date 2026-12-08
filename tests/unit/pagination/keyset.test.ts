@@ -39,7 +39,7 @@ describe('validateKeysetSort', () => {
   it('accepts mixed directions across fields — the keyset predicate is per-position', () => {
     // `{ a: 1, b: -1 }` is the ESR-shaped compound index. Rejecting it pushed
     // callers onto offset `skip(n)`, the cost keyset exists to avoid.
-    expect(validateKeysetSort({ a: 1, b: -1 })).toEqual({ a: 1, b: -1, _id: 1 });
+    expect(validateKeysetSort({ a: 1, b: -1 })).toEqual({ a: 1, b: -1, _id: -1 });
   });
 
   it('keeps an _id direction that differs from the primary', () => {

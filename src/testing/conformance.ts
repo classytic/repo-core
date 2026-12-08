@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isVersionConflictError } from '../errors/index.js';
+import { isUnsupportedOptionError, isVersionConflictError } from '../errors/index.js';
 import {
   and,
   contains,
@@ -1225,6 +1225,36 @@ export function runStandardRepoConformance<TDoc extends ConformanceDoc = Conform
       // test double asserts.
       // ────────────────────────────────────────────────────────────
 
+      // arc's list routes default to `countStrategy: 'capped'`. Every kit accepts it:
+      // under the ceiling the total is exact and says so; at the ceiling the kit either
+      // flags a floor or counts exactly. `hasNext` never depends on the count.
+      it("countStrategy: 'capped' is accepted (exact under the ceiling, a flagged floor or exact at it)", async () => {
+        type Page = { data: unknown[]; total: number; hasNext: boolean; totalIsEstimate?: boolean };
+        const under = (await ctx.repo.getAll({
+          page: 1,
+          limit: 2,
+          sort: 'createdAt',
+          countStrategy: 'capped',
+          countLimit: 100,
+        })) as Page;
+        expect(under.data).toHaveLength(2);
+        expect(under.total).toBe(5);
+        expect(under.totalIsEstimate).toBe(false);
+        expect(under.hasNext).toBe(true);
+
+        const at = (await ctx.repo.getAll({
+          page: 1,
+          limit: 2,
+          sort: 'createdAt',
+          countStrategy: 'capped',
+          countLimit: 3,
+        })) as Page;
+        expect(at.data).toHaveLength(2);
+        expect(typeof at.totalIsEstimate).toBe('boolean');
+        expect(at.total).toBe(at.totalIsEstimate ? 3 : 5);
+        expect(at.hasNext).toBe(true);
+      });
+
       it('empty result reports pages: 0 (offset envelope)', async () => {
         const out = (await ctx.repo.getAll({
           filters: { count: 999_999 } as Partial<TDoc> & Record<string, unknown>,
@@ -1584,6 +1614,81 @@ export function runStandardRepoConformance<TDoc extends ConformanceDoc = Conform
         const ghost = harness.missingId ?? '000000000000000000000000';
         const out = await ctx.repo.update(ghost, { name: 'x' } as Partial<TDoc>, { ifVersion: 1 });
         expect(out).toBeNull();
+      });
+    });
+
+    // `ifVersion` is honoured or refused, never ignored: an ignored guard is a lost
+    // update that looks like success. CAS is defined for `update` only, so every other
+    // write refuses it; a kit without the capability refuses it on `update` too.
+    describe('ifVersion is honoured or refused, never ignored', () => {
+      const casKit = harness.features.optimisticConcurrency === true;
+      const caught = async (write: () => Promise<unknown>): Promise<unknown> => {
+        try {
+          await write();
+        } catch (e) {
+          return e;
+        }
+        return undefined;
+      };
+
+      it('update with a stale ifVersion writes nothing', async () => {
+        const created = await ctx.repo.create(
+          harness.makeDoc({ name: 'ifv-update', email: 'ifv-update@x.com' }),
+        );
+        const id = idOf(created, harness.idField)!;
+        const stored = Number(
+          (created as Record<string, unknown>)[harness.versionField ?? 'version'],
+        );
+        const stale = Number.isFinite(stored) ? stored + 7 : 7;
+        const err = await caught(() =>
+          ctx.repo.update(id, { name: 'ifv-ignored' } as Partial<TDoc>, { ifVersion: stale }),
+        );
+        expect(
+          casKit ? isVersionConflictError(err) : isUnsupportedOptionError(err),
+          `update({ ifVersion }) must ${casKit ? 'throw VersionConflictError' : 'throw UnsupportedOptionError'}, got ${String(err)}`,
+        ).toBe(true);
+        expect((await ctx.repo.getById(id))?.name).toBe('ifv-update');
+      });
+
+      it('create, createMany and updateMany refuse ifVersion and write nothing', async () => {
+        const seeded = await ctx.repo.create(
+          harness.makeDoc({ name: 'ifv-seed', email: 'ifv-seed@x.com' }),
+        );
+        const seedId = idOf(seeded, harness.idField)!;
+        const before = (await ctx.repo.findAll!()).length;
+
+        const writes: [string, () => Promise<unknown>][] = [
+          [
+            'create',
+            () =>
+              ctx.repo.create(harness.makeDoc({ name: 'ifv-c', email: 'ifv-c@x.com' }), {
+                ifVersion: 1,
+              }),
+          ],
+          [
+            'updateMany',
+            () => ctx.repo.updateMany({ name: 'ifv-seed' }, { name: 'ifv-um' }, { ifVersion: 1 }),
+          ],
+        ];
+        if (ctx.repo.createMany) {
+          const createMany = ctx.repo.createMany.bind(ctx.repo);
+          writes.push([
+            'createMany',
+            () =>
+              createMany([harness.makeDoc({ name: 'ifv-cm', email: 'ifv-cm@x.com' })], {
+                ifVersion: 1,
+              }),
+          ]);
+        }
+        for (const [op, write] of writes) {
+          const err = await caught(write);
+          expect(
+            isUnsupportedOptionError(err),
+            `${op}({ ifVersion }) must throw UnsupportedOptionError, got ${String(err)}`,
+          ).toBe(true);
+        }
+        expect((await ctx.repo.findAll!()).length).toBe(before);
+        expect((await ctx.repo.getById(seedId))?.name).toBe('ifv-seed');
       });
     });
 

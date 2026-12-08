@@ -4,9 +4,20 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import type { RepoCapabilities } from '../../../src/repository/index.js';
 import { dataAccessGroupState } from '../../../src/testing/data-access-conformance.js';
 
-const base = { transactions: false, nestedTransactions: false } as const;
+/** Every required capability, off; each case adds the one under test. */
+const base: RepoCapabilities = {
+  transactions: false,
+  nestedTransactions: false,
+  upsert: false,
+  duplicateKeyError: false,
+  distinct: false,
+  aggregate: false,
+  getOrCreate: false,
+  countAndExists: false,
+};
 
 describe('dataAccessGroupState', () => {
   it('skips a group whose capability is not declared, even with a fixture', () => {

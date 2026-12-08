@@ -67,14 +67,14 @@ describe('createMemoryLockAdapter', () => {
     expect(lock.inspect?.('cron.outbox')).toBeNull();
   });
 
-  it('extending preserves the original acquiredAt for diagnostics', () => {
+  it('extending preserves the original acquiredAt for diagnostics', async () => {
     const lock = createMemoryLockAdapter();
     lock.tryAcquire('cron.outbox', 'replica-A', 5_000);
-    const acquiredAt = lock.inspect?.('cron.outbox')?.acquiredAt;
+    const acquiredAt = (await lock.inspect?.('cron.outbox'))?.acquiredAt;
 
     vi.advanceTimersByTime(2_000);
     lock.tryAcquire('cron.outbox', 'replica-A', 5_000);
-    expect(lock.inspect?.('cron.outbox')?.acquiredAt).toEqual(acquiredAt);
+    expect((await lock.inspect?.('cron.outbox'))?.acquiredAt).toEqual(acquiredAt);
   });
 
   it('defaultLeaseMs is used when caller passes 0 or negative', () => {
@@ -136,7 +136,7 @@ describe('createMemoryLockAdapter().acquire (outcome of the atomic step)', () =>
     vi.useRealTimers();
   });
 
-  it('free, extension, refusal and takeover, with the previous holder', () => {
+  it('free, extension, refusal and takeover, with the previous holder', async () => {
     const lock = createMemoryLockAdapter();
     const t0 = Date.now();
     expect(lock.acquire?.('x', 'A', 1_000)).toEqual({
@@ -167,6 +167,6 @@ describe('createMemoryLockAdapter().acquire (outcome of the atomic step)', () =>
       acquiredAt: new Date(t0 + 1_501),
       expiresAt: new Date(t0 + 2_501),
     });
-    expect(lock.inspect?.('x')?.holder).toBe('B');
+    expect((await lock.inspect?.('x'))?.holder).toBe('B');
   });
 });

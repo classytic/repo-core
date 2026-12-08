@@ -110,8 +110,8 @@ describe('resolveTenantConfig — strategy', () => {
 
   it('accepts custom strategy with resolve function', () => {
     const resolve = (ctx: Record<string, unknown>) => ({
-      organizationId: ctx.organizationId,
-      region: ctx.region,
+      organizationId: ctx['organizationId'],
+      region: ctx['region'],
     });
     const cfg = resolveTenantConfig({ strategy: 'custom', resolve });
     expect(cfg.strategy).toBe('custom');
@@ -128,7 +128,7 @@ describe('resolveTenantConfig — strategy', () => {
   it('custom resolver receives context and returns the filter shape', () => {
     const cfg = resolveTenantConfig({
       strategy: 'custom',
-      resolve: (ctx) => ({ 'context.tenantId': ctx.tenantId }),
+      resolve: (ctx) => ({ 'context.tenantId': ctx['tenantId'] }),
     });
     expect(cfg.resolve?.({ tenantId: 'org_123' })).toEqual({
       'context.tenantId': 'org_123',

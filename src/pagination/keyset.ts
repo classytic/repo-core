@@ -35,9 +35,9 @@ export function normalizeSort(sort: SortSpec): SortSpec {
  * Validate a sort spec for keyset pagination and return the normalized form.
  *
  * - Rejects empty sorts (keyset needs at least one field).
- * - Rejects non-`±1` directions.
- * - Rejects mixed directions across fields (keyset can't straddle directions).
- * - Auto-adds `_id` as tie-breaker (matching the primary direction) when absent.
+ * - Rejects non-`±1` directions; accepts mixed directions across fields.
+ * - Auto-adds `_id` as tie-breaker, in the LAST sort key's direction, when absent
+ *   (the offset tie rule too, so keyset and offset order ties alike).
  * - When `allowedPrimaryFields` is non-empty, rejects primary fields outside
  *   the allowlist (protects against lossy null-boundary keyset).
  */
@@ -70,7 +70,7 @@ export function validateKeysetSort(
     // handled by the single-field branch above. Guarded for the type-narrower.
     return normalizeSort(sort);
   }
-  const primaryDirection = sort[firstNonId] as SortDirection;
+  const lastDirection = sort[nonIdKeys[nonIdKeys.length - 1] as string] as SortDirection;
 
   if (allowedPrimaryFields && allowedPrimaryFields.length > 0) {
     for (const key of nonIdKeys) {
@@ -88,9 +88,9 @@ export function validateKeysetSort(
   // whose operator is chosen per position, so `{ priority: 1, createdAt: -1 }`
   // (the ESR-shaped index) paginates correctly. Each kit's filter builder must
   // read the direction per field — mongokit's `buildKeysetFilter` does.
-  // `_id` keeps the caller's direction; absent, it follows the primary field.
+  // `_id` keeps the caller's direction; absent, it follows the last sort key.
   if (!keys.includes('_id')) {
-    return normalizeSort({ ...sort, _id: primaryDirection });
+    return normalizeSort({ ...sort, _id: lastDirection });
   }
 
   return normalizeSort(sort);

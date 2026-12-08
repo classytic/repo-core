@@ -121,7 +121,11 @@ describe('runIdempotent', () => {
         return err.code === 'OUT_OF_STOCK'
           ? ({
               kind: 'terminal',
-              error: { code: err.code, message: err.message, status: err.status },
+              error: {
+                code: err.code,
+                message: err.message,
+                ...(err.status !== undefined ? { status: err.status } : {}),
+              },
             } as const)
           : ({ kind: 'transient' } as const);
       },

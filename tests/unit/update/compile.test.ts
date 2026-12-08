@@ -51,8 +51,8 @@ describe('compileUpdateSpecToMongo()', () => {
   it('clones buckets — caller mutation does not leak into the spec', () => {
     const spec = update({ set: { x: 1 } });
     const out = compileUpdateSpecToMongo(spec);
-    (out.$set as Record<string, unknown>).x = 999;
-    expect(spec.set?.x).toBe(1);
+    (out['$set'] as Record<string, unknown>)['x'] = 999;
+    expect(spec.set?.['x']).toBe(1);
   });
 });
 

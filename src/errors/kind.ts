@@ -135,6 +135,7 @@ export const ERROR_KIND_BY_CODE: { readonly [K in ClassifiedErrorCode]: ErrorKin
     // arc: capacity.
     [A.CIRCUIT_OPEN]: 'unavailable',
     [A.UNAVAILABLE]: 'unavailable',
+    [A.RATE_LIMIT_UNAVAILABLE]: 'unavailable',
 
     [A.WRITE_VERB_CONTRACT_VIOLATION]: 'internal',
 

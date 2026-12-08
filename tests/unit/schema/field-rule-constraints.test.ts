@@ -23,44 +23,53 @@
 import { describe, expect, it } from 'vitest';
 
 import { mergeFieldRuleConstraints } from '../../../src/schema/field-rules.js';
+import type { FieldRule } from '../../../src/schema/types.js';
 
 type Json = Record<string, unknown>;
 
 /** A minimal draft-7 subset — enough to prove where a constraint BITES. */
 function accepts(schema: Json, value: unknown): boolean {
-  const types = Array.isArray(schema.type) ? schema.type : schema.type ? [schema.type] : [];
+  const types = Array.isArray(schema['type'])
+    ? schema['type']
+    : schema['type']
+      ? [schema['type']]
+      : [];
   const typeOf = (v: unknown) =>
     v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'number' ? 'number' : typeof v;
   if (types.length > 0 && !types.includes(typeOf(value))) return false;
 
-  if (Array.isArray(schema.anyOf)) {
-    return (schema.anyOf as Json[]).some((branch) => accepts(branch, value));
+  if (Array.isArray(schema['anyOf'])) {
+    return (schema['anyOf'] as Json[]).some((branch) => accepts(branch, value));
   }
-  if (Array.isArray(schema.enum) && !(schema.enum as unknown[]).includes(value)) return false;
+  if (Array.isArray(schema['enum']) && !(schema['enum'] as unknown[]).includes(value)) return false;
 
   if (typeof value === 'string') {
-    if (typeof schema.minLength === 'number' && value.length < schema.minLength) return false;
-    if (typeof schema.maxLength === 'number' && value.length > schema.maxLength) return false;
-    if (typeof schema.pattern === 'string' && !new RegExp(schema.pattern).test(value)) return false;
+    if (typeof schema['minLength'] === 'number' && value.length < schema['minLength']) return false;
+    if (typeof schema['maxLength'] === 'number' && value.length > schema['maxLength']) return false;
+    if (typeof schema['pattern'] === 'string' && !new RegExp(schema['pattern']).test(value))
+      return false;
   }
   if (typeof value === 'number') {
-    if (typeof schema.minimum === 'number' && value < schema.minimum) return false;
-    if (typeof schema.maximum === 'number' && value > schema.maximum) return false;
+    if (typeof schema['minimum'] === 'number' && value < schema['minimum']) return false;
+    if (typeof schema['maximum'] === 'number' && value > schema['maximum']) return false;
   }
-  if (Array.isArray(value) && schema.items) {
-    if (Array.isArray(schema.items)) {
-      return value.every((v, i) => accepts((schema.items as Json[])[i] ?? {}, v));
+  if (Array.isArray(value) && schema['items']) {
+    if (Array.isArray(schema['items'])) {
+      return value.every((v, i) => accepts((schema['items'] as Json[])[i] ?? {}, v));
     }
-    return value.every((v) => accepts(schema.items as Json, v));
+    return value.every((v) => accepts(schema['items'] as Json, v));
   }
   return true;
 }
 
 /** One property, merged with one rule, returned for inspection. */
-function merged(prop: Json, rule: Json): Json {
-  const bag = { createBody: { type: 'object', properties: { f: prop } } };
-  mergeFieldRuleConstraints(bag, { fieldRules: { f: rule } } as never);
-  return (bag.createBody.properties as Record<string, Json>).f;
+function merged(prop: Json, rule: FieldRule): Json {
+  const properties: Record<string, Json> = { f: prop };
+  const bag = { createBody: { type: 'object', properties } };
+  mergeFieldRuleConstraints(bag, { fieldRules: { f: rule } });
+  const out = bag.createBody.properties['f'];
+  if (!out) throw new Error('mergeFieldRuleConstraints dropped property "f"');
+  return out;
 }
 
 describe('mergeFieldRuleConstraints — SCALAR fields (unchanged behaviour)', () => {
@@ -78,7 +87,7 @@ describe('mergeFieldRuleConstraints — SCALAR fields (unchanged behaviour)', ()
 
   it('never overwrites a constraint the kit already emitted', () => {
     const p = merged({ type: 'string', maxLength: 3 }, { maxLength: 50 });
-    expect(p.maxLength).toBe(3);
+    expect(p['maxLength']).toBe(3);
   });
 });
 
@@ -132,14 +141,14 @@ describe('mergeFieldRuleConstraints — ARRAY fields constrain their ELEMENTS', 
     expect(accepts(p, [1, 5, 10])).toBe(true);
     expect(accepts(p, [0])).toBe(false);
     expect(accepts(p, [11])).toBe(false);
-    expect(p.minItems, 'min was reinterpreted as an item count').toBeUndefined();
+    expect(p['minItems'], 'min was reinterpreted as an item count').toBeUndefined();
   });
 
   it('never writes a value constraint onto the ARRAY itself', () => {
     const p = merged(nullableArray(), { enum: ['x'], pattern: '^x$', minLength: 1 });
-    expect(p.enum).toBeUndefined();
-    expect(p.pattern).toBeUndefined();
-    expect(p.minLength).toBeUndefined();
+    expect(p['enum']).toBeUndefined();
+    expect(p['pattern']).toBeUndefined();
+    expect(p['minLength']).toBeUndefined();
   });
 
   it('an absent value is still absent — the field may be omitted', () => {
@@ -148,7 +157,7 @@ describe('mergeFieldRuleConstraints — ARRAY fields constrain their ELEMENTS', 
     // the merge makes a field required.
     const bag = { createBody: { type: 'object', properties: { f: nullableArray() } } } as Json;
     mergeFieldRuleConstraints(bag, { fieldRules: { f: { enum: ['email'] } } } as never);
-    expect((bag.createBody as Json).required).toBeUndefined();
+    expect((bag['createBody'] as Json)['required']).toBeUndefined();
   });
 });
 
@@ -174,7 +183,7 @@ describe('mergeFieldRuleConstraints — array edge shapes', () => {
       { type: 'array', items: { type: 'string', enum: ['kit'] } },
       { enum: ['rule'] },
     );
-    expect((p.items as Json).enum).toEqual(['kit']);
+    expect((p['items'] as Json)['enum']).toEqual(['kit']);
   });
 
   it('an `anyOf`-wrapped nullable array constrains its array branch', () => {
@@ -201,7 +210,7 @@ describe('mergeFieldRuleConstraints — array edge shapes', () => {
       { type: 'array', items: { type: 'string' } },
       { description: 'Delivery channels' },
     );
-    expect(p.description).toBe('Delivery channels');
-    expect((p.items as Json).description).toBeUndefined();
+    expect(p['description']).toBe('Delivery channels');
+    expect((p['items'] as Json)['description']).toBeUndefined();
   });
 });

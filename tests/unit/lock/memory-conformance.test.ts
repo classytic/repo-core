@@ -11,7 +11,7 @@ import { runLockAdapterConformance } from '../../../src/testing/index.js';
 
 describe('createMemoryLockAdapter — conformance', () => {
   runLockAdapterConformance({
-    // Fresh map per describe so post-steal scenarios don't bleed.
-    createAdapter: () => createMemoryLockAdapter(),
+    // Fresh map per test; leases lapse on the suite's clock, never on a sleep.
+    createAdapter: (clock) => createMemoryLockAdapter({ now: clock.now }),
   });
 });

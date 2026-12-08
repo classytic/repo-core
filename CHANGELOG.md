@@ -4,6 +4,42 @@ All notable changes to `@classytic/repo-core` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+## 0.41.0 — 2026-12-09
+
+### Fixed - `toCanonicalList` keeps a paginated envelope's type; tests are type-checked
+
+- `toCanonicalList(paginated)` was typed `PaginatedResult`, a union that includes the bare `{ data }` list, so `out.method` did not compile although the runtime always keeps it. The paginated overload now returns the input's own envelope type (method, page fields and extras). Type test: `tests/unit/pagination/canonical.test.ts`.
+- `tsconfig.test.json` inherited the base `exclude: ["tests"]` and compiled no test file; it now checks all of `tests/**`, and `npm run typecheck` runs it (replacing the `tsconfig.harness.json` stopgap). The type errors it surfaced were fixed in the tests.
+
+### Fixed - lock conformance expiry scenarios no longer race the wall clock
+
+- The expiry scenarios held a 1 ms lease against `Date.now()`, so under load the lease lapsed before the adapter's own acquire returned and `tryAcquire(name, A, 1)` reported `false`. `BaseLockAdapterOptions` gains `now?: () => number` (default `Date.now`), the memory adapter reads it, and `runLockAdapterConformance` hands `createAdapter(clock)` a manual clock: a harness that passes `clock.now` and declares `injectsClock: true` lapses leases by `advance`, never by sleeping. Consumer action: a kit's lock adapter accepts `now` and its harness passes `clock.now`.
+- **BREAKING** (`./testing`): the clock is no longer opt-in. `injectsClock` is removed from `LockConformanceHarness` and the wall-clock scenarios are deleted: every expiry scenario lapses a 1 s lease by `clock.advance`, so `createAdapter(clock)` must wire `clock.now` into the adapter. A harness still declaring `injectsClock` fails to compile; an adapter left on the wall clock fails the four expiry scenarios deterministically (a 1 s lease never lapses on its own), never intermittently. `tsconfig.harness.json`, run by `npm run typecheck`, type-checks the memory harness (`tsconfig.test.json` inherits the base `tests` exclude and compiles no test file). Consumer action: drop `injectsClock` and pass `now: clock.now`; mongokit and sqlitekit are updated.
+
+### Added - `UnsupportedOptionError` and the "`ifVersion` is honoured or refused" conformance case
+
+- New `UnsupportedOptionError` / `isUnsupportedOptionError` (`./errors`; `code: 'unsupported_option'`, `status: 501`, `option`, `operation`): a kit throws it for a write option it cannot honour, before touching the backend. New conformance case `ifVersion is honoured or refused, never ignored`: `update` with a stale `ifVersion` throws `VersionConflictError` on a CAS kit and `UnsupportedOptionError` elsewhere, and `create`, `createMany` and `updateMany` refuse `ifVersion` with `UnsupportedOptionError`; nothing is written in either case. Consumer action: a kit that ignored `ifVersion` fails the case until it refuses it. Test: `tests/unit/errors/unsupported-option.test.ts`.
+
+### Added - `countStrategy: 'capped'` in the shared contract
+
+- New `CountStrategy = 'exact' | 'none' | 'capped'` (`./pagination`). `PaginationParams` gains `countStrategy` and `countLimit`; `AggPaginationRequest.countStrategy` and `LookupPopulateOptions.countStrategy` take `CountStrategy`. `'capped'` counts at most `countLimit` rows and flags a total at the ceiling with `totalIsEstimate: true`; a kit with no bounded count answers exactly with `totalIsEstimate: false`. Consumer action: none for callers; a kit that ignored `countStrategy` now fails the conformance case `pagination edges > countStrategy: 'capped' is accepted` until its offset envelope carries `totalIsEstimate`.
+
+### Changed - `validateKeysetSort` appends `_id` in the LAST sort key's direction
+
+- An absent `_id` tiebreaker took the PRIMARY key's direction, while offset pages in the kits append it in the last key's direction, so a mixed sort (`{ createdAt: -1, name: 1 }`) ordered ties differently on keyset and offset pages. It now follows the last key; a caller-given `_id` direction is kept. Uniform-direction sorts are unchanged. Consumer action: a keyset cursor minted for a MIXED sort before this release is refused by `validateCursorSort` (the client restarts from page one); kits with their own copy of the rule (mongokit `src/pagination/utils/sort.ts`) follow it separately. Test: `tests/unit/pagination/keyset-mixed-direction.test.ts`.
+
+### Added - `identityMapPlugin` and the per-unit-of-work identity map (`./identity-map`)
+
+- `identityMapPlugin({ resolve, tenantField?, aliases? })`: one read per record per unit of work. The host injects `resolve` (arc: `requestIdentityMap`); `createIdentityMapStore()` is the per-unit store. Keyed after policy on (database, collection, branch, canonical id) within one transaction attempt; trusted aliases, shared pending reads for single and batch (`planMany`), projection- and visibility-aware, misses cached, a write evicts (bulk or unknown ids clear the collection), a generation counter blocks an older in-flight read. Opt-in: no plugin or no store means every read goes to the database, unchanged. A kit honours it by exposing `identityMapKit` and calling `repo.identityMap.plan(...)` in its identity reads. Test: `tests/unit/identity-map/identity-map.test.ts`.
+- The identity map takes a write's whole returned row (`create`, `update`, `findOneAndUpdate`, `claim`, `claimVersion`, `restore`, `createMany`; plain or hydrated, hidden paths dropped) into the layer the write ran in, so the next read of that row in the unit, or in the same transaction attempt, is answered by it. A narrowed result seeds nothing.
+- An id read joins a read of the same id already in flight under the other branch form: a branch read takes a company-wide read's row (or `null` when it is another branch's), and a company-wide read takes a branch read's row.
+
+### Added - `ARC_ERROR_CODES.RATE_LIMIT_UNAVAILABLE` (`./errors`)
+
+- `arc.rate_limit_unavailable` (HTTP 503, kind `unavailable`): arc refuses a request on a route whose rate limit is `onOutage: 'deny'` while the shared store is down. Retry after `Retry-After`.
+
 ## 0.40.0 — 2026-11-30
 
 ### Changed - a dotted `fieldRules` key with a write or schema rule is refused (`./schema`)

@@ -105,6 +105,8 @@ export const ARC_ERROR_CODES = {
   // Capacity — retry after `Retry-After`.
   CIRCUIT_OPEN: 'arc.circuit_open',
   UNAVAILABLE: 'arc.unavailable',
+  /** HTTP 503 — the shared rate-limit store is down and the route counts only against it (`onOutage: 'deny'`). */
+  RATE_LIMIT_UNAVAILABLE: 'arc.rate_limit_unavailable',
 
   /** HTTP 500 — a host write verb broke its contract (e.g. `create` returned nothing). */
   WRITE_VERB_CONTRACT_VIOLATION: 'arc.write_verb.contract_violation',

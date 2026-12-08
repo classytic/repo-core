@@ -29,6 +29,12 @@ describe('HOOK_PRIORITY', () => {
   it('fixture sorts phases in registration order regardless of insertion order', () => {
     const bundle = makePriorityBundle();
     const sorted = sortedByPriority(bundle);
-    expect(sorted.map(([name]) => name)).toEqual(['POLICY', 'CACHE', 'OBSERVABILITY', 'DEFAULT']);
+    expect(sorted.map(([name]) => name)).toEqual([
+      'POLICY',
+      'VALIDATION',
+      'CACHE',
+      'OBSERVABILITY',
+      'DEFAULT',
+    ]);
   });
 });

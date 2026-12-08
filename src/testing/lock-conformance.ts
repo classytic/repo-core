@@ -19,7 +19,8 @@
  *
  *     describe('mongokit/lock conformance', () => {
  *       runLockAdapterConformance({
- *         createAdapter: () => createMongoLockAdapter({ collectionName: 'lock_conformance' }),
+ *         createAdapter: (clock) =>
+ *           createMongoLockAdapter({ collectionName: 'lock_conformance', now: clock.now }),
  *         async beforeEach() { await clearLocks(); },
  *       });
  *     });
@@ -28,14 +29,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { LockAdapter } from '../lock/index.js';
 
+/** The suite's manual clock: frozen until `advance`, so a lease lapses exactly when a scenario says. */
+export interface LockTestClock {
+  now(): number;
+  advance(ms: number): void;
+}
+
 export interface LockConformanceHarness {
   /**
-   * Construct a fresh adapter for each describe block. May be async
-   * (e.g. SQL adapters that need to run a CREATE TABLE migration).
-   * The same adapter instance is shared by every test in the suite —
-   * `beforeEach` is responsible for clearing residual lock state.
+   * Construct a fresh adapter per test, its lease clock wired to `clock.now` (the adapter's `now`
+   * option). May be async (e.g. SQL adapters that run a CREATE TABLE migration). Every expiry
+   * scenario lapses a lease by `clock.advance`; an adapter left on the wall clock fails them
+   * deterministically, since its 1 s leases never lapse on their own.
    */
-  createAdapter(): LockAdapter | Promise<LockAdapter>;
+  createAdapter(clock: LockTestClock): LockAdapter | Promise<LockAdapter>;
 
   /**
    * Wipe every lock between tests. Mongo: drop the collection.
@@ -55,9 +62,27 @@ const B = 'replica-B';
 export function runLockAdapterConformance(harness: LockConformanceHarness): void {
   describe('LockAdapter contract', () => {
     let adapter: LockAdapter;
+    let t = Date.now();
+    const clock: LockTestClock = {
+      now: () => t,
+      advance: (ms) => {
+        t += ms;
+      },
+    };
+    const advance = (ms: number): Promise<void> => {
+      clock.advance(ms);
+      return Promise.resolve();
+    };
+    /** A lease a scenario lets lapse: it lapses only when the scenario advances the clock. */
+    const SHORT = 1_000;
+    /** Let a `SHORT` lease lapse. */
+    const lapse = (): Promise<void> => advance(SHORT + 1);
+    /** Move time forward so two timestamps differ. */
+    const tick = (ms: number): Promise<void> => advance(ms);
 
     beforeEach(async () => {
-      adapter = await harness.createAdapter();
+      t = Date.now();
+      adapter = await harness.createAdapter(clock);
       await harness.beforeEach?.(adapter);
     });
 
@@ -77,10 +102,8 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
       });
 
       it('expired lease is reclaimable by another holder', async () => {
-        // 1ms lease + 10ms wait > expiry. Sized so even a slow CI
-        // doesn't keep the lease "live" by accident.
-        expect(await adapter.tryAcquire('cron.outbox', A, 1)).toBe(true);
-        await sleep(10);
+        expect(await adapter.tryAcquire('cron.outbox', A, SHORT)).toBe(true);
+        await lapse();
         expect(await adapter.tryAcquire('cron.outbox', B, 5_000)).toBe(true);
         // A is locked out — B owns it now.
         expect(await adapter.tryAcquire('cron.outbox', A, 5_000)).toBe(false);
@@ -152,8 +175,8 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
 
       it('returns null for an expired lock (treats expired as absent)', async () => {
         if (!adapter.inspect) return;
-        await adapter.tryAcquire('cron.outbox', A, 1);
-        await sleep(10);
+        await adapter.tryAcquire('cron.outbox', A, SHORT);
+        await lapse();
         expect(await adapter.inspect('cron.outbox')).toBeNull();
       });
 
@@ -161,7 +184,7 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
         if (!adapter.inspect) return;
         await adapter.tryAcquire('cron.outbox', A, 5_000);
         const original = (await adapter.inspect('cron.outbox'))?.acquiredAt;
-        await sleep(5);
+        await tick(5);
         await adapter.tryAcquire('cron.outbox', A, 5_000);
         const extended = (await adapter.inspect('cron.outbox'))?.acquiredAt;
         expect(extended?.getTime()).toBe(original?.getTime());
@@ -182,7 +205,7 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
       it('an extension names the caller as previous holder and keeps acquiredAt', async () => {
         if (!adapter.acquire) return;
         const first = await adapter.acquire('cron.outbox', A, 5_000);
-        await sleep(5);
+        await tick(5);
         const again = await adapter.acquire('cron.outbox', A, 5_000);
         expect(again).toMatchObject({ acquired: true, holder: A, previousHolder: A });
         expect(again.acquiredAt.getTime()).toBe(first.acquiredAt.getTime());
@@ -200,8 +223,8 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
 
       it('a takeover of a lapsed lease names the lapsed holder', async () => {
         if (!adapter.acquire) return;
-        await adapter.acquire('cron.outbox', A, 1);
-        await sleep(10);
+        await adapter.acquire('cron.outbox', A, SHORT);
+        await lapse();
         const got = await adapter.acquire('cron.outbox', B, 5_000);
         expect(got).toMatchObject({ acquired: true, holder: B, previousHolder: A });
       });
@@ -232,8 +255,8 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
         // A acquires, lease expires, B steals — A's release should
         // fail because A no longer owns the lock. Without this
         // CAS-on-holder check, A could blow away B's live lease.
-        await adapter.tryAcquire('cron.outbox', A, 1);
-        await sleep(10);
+        await adapter.tryAcquire('cron.outbox', A, SHORT);
+        await lapse();
         await adapter.tryAcquire('cron.outbox', B, 5_000);
         expect(await adapter.release('cron.outbox', A)).toBe(false);
         // B's lock is intact.
@@ -299,8 +322,4 @@ export function runLockAdapterConformance(harness: LockConformanceHarness): void
       });
     });
   });
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
 }

@@ -19,12 +19,24 @@ import {
   asReadOnlyRepo,
   isReadOnlyRepo,
   ReadOnlyRepositoryError,
+  type RepoCapabilities,
 } from '../../../src/repository/index.js';
 
+/** The descriptor slice the fake declares; `readOnly` is what the seal adds. */
+type FakeCapabilities = Pick<
+  RepoCapabilities,
+  'transactions' | 'nestedTransactions' | 'upsert' | 'readOnly'
+>;
+
 function fakeRepo() {
+  const capabilities: FakeCapabilities = {
+    transactions: true,
+    nestedTransactions: false,
+    upsert: true,
+  };
   return {
     idField: '_id',
-    capabilities: { transactions: true, nestedTransactions: false, upsert: true },
+    capabilities,
     rows: [{ _id: 'u1', name: 'ada' }],
     async getById(id: string) {
       return this.rows.find((r) => r._id === id) ?? null;

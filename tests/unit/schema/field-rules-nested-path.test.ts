@@ -14,7 +14,7 @@ import {
   NestedFieldRuleError,
   validateUpdateBody,
 } from '../../../src/schema/field-rules.js';
-import type { SchemaBuilderOptions } from '../../../src/schema/types.js';
+import type { FieldRule, SchemaBuilderOptions } from '../../../src/schema/types.js';
 
 const nested = (rule: Record<string, unknown>): SchemaBuilderOptions =>
   ({
@@ -66,7 +66,11 @@ describe('schema/field-rules — nested rule keys', () => {
 
   it('keeps read-side flags arc enforces by path segment, and top-level keys', () => {
     expect(() => assertFieldRulePaths({ 'secret.token': { hidden: true } })).not.toThrow();
-    expect(() => assertFieldRulePaths({ 'stats.margin': { aggregable: false } })).not.toThrow();
+    // `aggregable` is arc's flag (ArcFieldRule extends FieldRule); arc passes its rules as that subtype.
+    const arcRules: Record<string, FieldRule & { aggregable?: boolean }> = {
+      'stats.margin': { aggregable: false },
+    };
+    expect(() => assertFieldRulePaths(arcRules)).not.toThrow();
     expect(() => assertFieldRulePaths({ 'items.status': { systemManaged: false } })).not.toThrow();
     expect(() =>
       assertFieldRulePaths({ status: { systemManaged: true, nullable: true } }),

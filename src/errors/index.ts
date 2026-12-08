@@ -47,3 +47,4 @@ export type {
   HttpError,
   ValidationErrorMeta,
 } from './types.js';
+export { isUnsupportedOptionError, UnsupportedOptionError } from './unsupported-option.js';

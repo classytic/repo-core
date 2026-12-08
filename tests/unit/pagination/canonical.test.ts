@@ -237,6 +237,22 @@ describe('type-level contracts', () => {
     }
   });
 
+  it('a paginated input keeps its own envelope type (never widens to BareListResult)', () => {
+    const r: AggregatePaginationResult<User> = {
+      method: 'aggregate',
+      data: [],
+      page: 1,
+      limit: 20,
+      total: 0,
+      pages: 0,
+      hasNext: false,
+      hasPrev: false,
+    };
+    const out = toCanonicalList(r);
+    expectTypeOf(out).toEqualTypeOf<AggregatePaginationResult<User>>();
+    expectTypeOf(out.method).toEqualTypeOf<'aggregate'>();
+  });
+
   it('PaginatedResult union narrows via method', () => {
     const wire: PaginatedResult<User> = {
       method: 'offset',

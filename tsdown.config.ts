@@ -15,6 +15,7 @@ export default defineConfig({
     'query-parser/index': 'src/query-parser/index.ts',
     'context/index': 'src/context/index.ts',
     'cache/index': 'src/cache/index.ts',
+    'identity-map/index': 'src/identity-map/index.ts',
     'hash/index': 'src/hash/index.ts',
     'events/index': 'src/events/index.ts',
     'schema/index': 'src/schema/index.ts',

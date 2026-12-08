@@ -5,6 +5,7 @@ import {
   eq,
   exists,
   FALSE,
+  type Filter,
   gt,
   in_,
   invert,
@@ -152,7 +153,7 @@ describe('TRUE / FALSE constants', () => {
 describe('progressive filter building (plugin-style)', () => {
   it('plugin building one condition at a time lands in a sensible shape', () => {
     // Simulate a plugin that conditionally appends scope predicates.
-    let filter = TRUE;
+    let filter: Filter = TRUE;
     filter = and(filter, eq('orgId', 'org_123'));
     filter = and(filter, exists('deletedAt', false));
     // No explicit flattening call needed — combinators did it.

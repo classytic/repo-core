@@ -19,7 +19,7 @@
 
 import type { Filter } from '../filter/types.js';
 import type { LookupPopulateOptions, LookupPopulateResult, LookupSpec } from '../lookup/types.js';
-import type { OffsetPaginationResult } from '../pagination/types.js';
+import type { CountStrategy, OffsetPaginationResult } from '../pagination/types.js';
 import type { UpdateInput } from '../update/types.js';
 import type { ArchiveOptions, ArchiveResult, ArchiveSink } from './archive.js';
 import type { RepoCapabilities } from './capabilities.js';
@@ -1340,10 +1340,11 @@ export interface AggPaginationRequest extends Omit<AggRequest, 'limit' | 'offset
    * `exact` runs `COUNT(DISTINCT groupBy)` (or `COUNT(*)` for scalar
    * aggregates) alongside the data query. `none` skips the count
    * entirely — the envelope's `total` / `pages` are 0 and `hasNext` is
-   * derived from a `LIMIT N+1` peek. Defaults to `exact`. Used by
-   * `offset` mode only — `keyset` never runs a count.
+   * derived from a `LIMIT N+1` peek. `capped` may bound the count (see
+   * {@link CountStrategy}); a kit that cannot answers exactly. Defaults to
+   * `exact`. Used by `offset` mode only — `keyset` never runs a count.
    */
-  countStrategy?: 'exact' | 'none';
+  countStrategy?: CountStrategy;
   /**
    * Opaque cursor from a prior keyset response's `next` field. When
    * set, returns the page following the row identified by the cursor.
@@ -1446,6 +1447,10 @@ export interface PaginationParams<TDoc = unknown> {
   limit?: number;
   /** Opaque cursor token from a prior `next` field. */
   after?: string;
+  /** Offset only: how `total` is counted. Kit default when absent (`'exact'`). */
+  countStrategy?: CountStrategy;
+  /** Ceiling for `countStrategy: 'capped'`; kit default when absent. */
+  countLimit?: number;
   /** Escape hatch for kit-specific options (select, search, populate, ...). */
   [key: string]: unknown;
 }
