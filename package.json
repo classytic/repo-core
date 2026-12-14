@@ -1,6 +1,6 @@
 {
   "name": "@classytic/repo-core",
-  "version": "0.41.0",
+  "version": "0.41.1",
   "description": "Driver-agnostic repository primitives: hooks, Filter IR, operations, pagination, cache contract. Foundation for mongokit, sqlitekit, pgkit, and prismakit. Lean by design — no plugins ship here; each kit owns its own.",
   "type": "module",
   "sideEffects": false,
@@ -130,6 +130,13 @@
       "default": "./dist/cleanup/index.mjs"
     }
   },
+  "classytic": {
+    "clientSafe": [
+      "./errors",
+      "./query-parser",
+      "./sync"
+    ]
+  },
   "keywords": [
     "repository",
     "repository-pattern",
@@ -173,14 +180,18 @@
     "knip": "knip",
     "check:skills": "node scripts/check-skills.mjs",
     "push": "classytic-push",
-    "prepublishOnly": "npm run check && npm run build && npm run check:skills && npm run typecheck && npm test",
-    "release:tag": "node -e \"require('child_process').execSync('npm run push -- v'+require('./package.json').version,{stdio:'inherit'})\"",
-    "release": "npm run push -- main && npm run release:tag && npm publish",
-    "publish:dry": "npm publish --dry-run --access public",
-    "publish:npm": "npm publish --access public"
+    "prepublishOnly": "pnpm run check && pnpm run build && pnpm run check:skills && pnpm run typecheck && pnpm test && pnpm run typecheck:dist && pnpm run lint:package",
+    "release:tag": "node -e \"require('child_process').execSync('pnpm run push -- v'+require('./package.json').version,{stdio:'inherit'})\"",
+    "release": "pnpm run push -- main && pnpm run release:tag && pnpm publish",
+    "publish:dry": "pnpm publish --dry-run --access public",
+    "publish:npm": "pnpm publish --access public",
+    "changeset": "changeset",
+    "lint:package": "publint --strict --pack pnpm && pnpm pack --out node_modules/.cache/lint-package.tgz && attw node_modules/.cache/lint-package.tgz --profile esm-only",
+    "lint:dependencies": "knip && knip --production",
+    "typecheck:dist": "node tests/dist-check/run.mjs"
   },
   "peerDependencies": {
-    "fast-check": "^4.10.2"
+    "fast-check": ">=4.10.2"
   },
   "peerDependenciesMeta": {
     "fast-check": {
@@ -188,16 +199,19 @@
     }
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
-    "@biomejs/biome": "^2.6.4",
-    "@classytic/dev-tools": ">=0.2.1",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.0",
-    "fast-check": "^4.10.2",
-    "knip": "^6.44.1",
-    "publint": "^0.3.25",
-    "tsdown": "^0.23.4",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
-  }
+    "@arethetypeswrong/cli": "catalog:",
+    "@biomejs/biome": "catalog:",
+    "@changesets/cli": "catalog:",
+    "@classytic/dev-tools": "catalog:fleet",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "fast-check": "catalog:",
+    "knip": "catalog:",
+    "publint": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "packageManager": "pnpm@12.28.0"
 }

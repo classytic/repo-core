@@ -280,6 +280,20 @@ function render(page: MongokitPage<User>) {
 
 Default `TExtra` is `Record<string, never>` — `OffsetPaginationResult<User>` behaves identically before and after; the generic is free to ignore.
 
+## Performance rules (every kit, every host)
+
+The contract makes these cheap; a host still has to ask for them. Measured on IMS (lab S1, 2026-12-12: about
+1,900 documents examined per request for 140 returned, 31 ms of server CPU per request on 2 vCPU):
+
+1. **Every filter and sort a resource exposes has an index**, its default sort included. A list with no sort is
+   sorted by the kit's default (mongokit: `-createdAt`); declare one an index serves.
+2. **No count on lists nobody counts**: `countStrategy: 'none'` for feeds, relays and boards, `'capped'` for admin
+   tables. A total that matters is an aggregate, not a list envelope.
+3. **Read what you return**: projection and lean reads on every list.
+4. **Batch fan-out**: one bulk write per event (`createMany`, unordered), never one round trip per recipient.
+5. **Gate it in CI**: kits ship plan checks (mongokit `assertQueryPlan`, `watchQueryPlans`), arc ships route budgets
+   (`assertRouteBudget`: CPU and database commands per request).
+
 ## Status
 
 **v0.6.0 — standardization release.** Required `RepoCapabilities` feature

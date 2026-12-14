@@ -63,7 +63,7 @@ This is a published package; consuming kits resolve `@classytic/repo-core` from 
 ```bash
 npm run build
 cp -r dist/* ../mongokit/node_modules/@classytic/repo-core/dist/
-cp -r dist/* ../sqlitekit/node_modules/@classytic/repo-core/dist/
+cp -r dist/* ../../classytic/data/sqlitekit/node_modules/@classytic/repo-core/dist/
 ```
 
 If a kit suddenly errors on a type that's clearly there, this is almost always why. Build + sync first, then debug.

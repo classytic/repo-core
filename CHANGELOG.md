@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+- Built with tsdown 0.23 and TypeScript 7 (declarations keep their docblocks), tested on vitest 5; installs with pnpm; release notes come from changesets. Consumers: none to change.
+- Docs: "Performance rules (every kit, every host)" in the README: index every filter and sort a resource exposes (its default sort included), no count on lists nobody counts, projection and lean, batch fan-out, gate it in CI (mongokit `watchQueryPlans`, arc `assertRouteBudget`). From the IMS load lab S1 (2026-12-12). No code change.
+- `classytic.clientSafe` in package.json (0.41.1) names the subpaths a browser bundle may load: `./errors`, `./query-parser`, `./sync`. Their built graph reaches no server module or Node builtin, checked by the commerce workspace guard `scripts/check-client-safe.mjs`. Consumers: none to change.
+
 ## 0.41.0 — 2026-12-09
 
 ### Fixed - `toCanonicalList` keeps a paginated envelope's type; tests are type-checked
@@ -286,7 +290,6 @@ REGEXP) be held to REFUSING it with a 400 instead.
 - `policyRecordToFilter` keeps the Mongo record dialect's own meaning: `$ne: v` becomes
   `not(eq)` (a missing field matches, as in Mongo). A `$nin` listing `null` becomes the strict
   IR `nin`, which compiles back to a single `$nin`.
-
 
 ### Added — the wire error-code catalog (`./errors`)
 

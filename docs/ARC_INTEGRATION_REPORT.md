@@ -56,7 +56,7 @@ Arc does **not** re-export types from repo-core. Apps that want `MinimalRepo` / 
 
 ### 2.1 🐛 sqlitekit — `tsdown.config.ts` references non-existent `src/sql/index.ts`
 
-**File:** `D:/projects/packages/sqlitekit/tsdown.config.ts` line 8
+**File:** `D:/projects/classytic/data/sqlitekit/tsdown.config.ts` line 8
 **Symptom:** `npm run build` fails with `Cannot resolve entry module src/sql/index.ts`
 **Root cause:** `entry` map includes `'sql/index': 'src/sql/index.ts'` but that directory doesn't exist.
 **Secondary:** `package.json` `exports` advertises `./filter`, `./actions`, `./plugins/ttl` but `tsdown.config.ts` has no entries for them — so even if the `sql/` bug is fixed, those subpaths would 404 at import time for real consumers.
@@ -86,7 +86,7 @@ entry: {
 
 ### 2.2 ⚠ sqlitekit — `node:path` imported under `platform: 'neutral'`
 
-**File:** `D:/projects/packages/sqlitekit/src/migrate/from-drizzle.ts` line 37
+**File:** `D:/projects/classytic/data/sqlitekit/src/migrate/from-drizzle.ts` line 37
 **Symptom (rolldown warning):** `Could not resolve 'node:path' — treating it as an external dependency`
 **Root cause:** `tsdown.config.ts` sets `platform: 'neutral'` (for Expo/mobile compat), but `from-drizzle.ts` imports a Node built-in. This works in Node but would 404 under strict bundlers targeting browser/Workers.
 
