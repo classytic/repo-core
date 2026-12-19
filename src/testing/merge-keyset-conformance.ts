@@ -5,7 +5,7 @@
  * between pages. An undeclared capability is a skipped group naming it.
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { type KeysetSource, mergeKeysetPages } from '../pagination/merge-keyset.js';
 import type { RepoCapabilities } from '../repository/capabilities.js';

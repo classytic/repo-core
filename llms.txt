@@ -25,6 +25,7 @@ Contract layer under mongokit, sqlitekit and arc. No root import: use subpaths (
 | Hook priorities and event names | `HOOK_PRIORITY`, `HOOK_EVENTS` |
 | Cache adapter contract | `CacheAdapter`, `createMemoryCacheAdapter` |
 | Purge step for tenant cleanup | `definePurgeStep` |
+| Remove rows older than a cutoff | `defineExpiryStep` |
 | Cross-kit conformance tests | `runStandardRepoConformance` from `@classytic/repo-core/testing` |
 
 Details: references/contracts.md (envelopes, errors, grammar), references/kit-authoring.md (kits, plugins, conformance).

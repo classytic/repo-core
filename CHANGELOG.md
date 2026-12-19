@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.42.0 — 2026-12-19
+
+- `./testing` imports `fast-check` as a namespace (`import * as fc`), so it loads with fast-check 5, which dropped the default export the peer range `>=4.10.2` admits. Consumers: none to change.
+- Added `defineExpiryStep({ id, resource, repo, parameter = 'before', dateField, minAgeDays, filter?, strategy? })` (`./cleanup`): a `CleanupStep` that removes rows whose `dateField` is older than the earlier of the run's `before` parameter and `now − minAgeDays`, through `purgeByFilter` with the cutoff inside the filter every chunk's write re-asserts, so a row younger than the cutoff is never removed. A missing or unparseable `before` (`CLEANUP_INVALID_CUTOFF`) or an absent repository is a blocker; `minAgeDays` below 0 throws at construction; strategy is `hard` (default) or `soft`; verification recounts at the cutoff and fails if a row older than it remains (a host passes execute's `now` to verify; arc does). Consumers: replace hand-rolled cutoff sweeps. Test: `tests/unit/cleanup/define-expiry-step.test.ts`.
 - Built with tsdown 0.23 and TypeScript 7 (declarations keep their docblocks), tested on vitest 5; installs with pnpm; release notes come from changesets. Consumers: none to change.
 - Docs: "Performance rules (every kit, every host)" in the README: index every filter and sort a resource exposes (its default sort included), no count on lists nobody counts, projection and lean, batch fan-out, gate it in CI (mongokit `watchQueryPlans`, arc `assertRouteBudget`). From the IMS load lab S1 (2026-12-12). No code change.
 - `classytic.clientSafe` in package.json (0.41.1) names the subpaths a browser bundle may load: `./errors`, `./query-parser`, `./sync`. Their built graph reaches no server module or Node builtin, checked by the commerce workspace guard `scripts/check-client-safe.mjs`. Consumers: none to change.

@@ -55,7 +55,7 @@ claim, execute, complete with leases (`leaseMs`, default 30 s), checkpoints (`at
 | `/usage` | `UsageStore`, `usagePeriod`, `createMemoryUsageStore` |
 | `/sync` | change-log and command-stream store contracts |
 | `/loader` | `createBatchLoader({ batch, maxBatchSize, requireAllResolved })` |
-| `/cleanup` | `definePurgeStep` (fail-closed scope, preview, chunked purge, proof of absence) |
+| `/cleanup` | `definePurgeStep` (fail-closed scope, preview, chunked purge, proof of absence); `defineExpiryStep` (rows older than `min(before, now − minAgeDays)`, cutoff in the `purgeByFilter` filter) |
 | `/adapter` | `DataAdapter` contract, `asRepositoryLike`, `isRepository` for arc |
 | `/schema` | `SchemaGenerator`, `validateStandardSchema`, field rule helpers |
 | `/operations` | `CORE_OP_REGISTRY`, `describe`, `listOperations` |

@@ -41,6 +41,7 @@ The contract layer under every kit. Zero runtime dependencies, tree-shakeable, s
 | Hook order and event names | `HOOK_PRIORITY`, `HOOK_EVENTS` (`/hooks`) |
 | Publish repo domain events | `registerRepositoryEvents` (`/events`) |
 | Tenant purge as a cleanup step | `definePurgeStep` (`/cleanup`) |
+| Age-based sweep as a cleanup step | `defineExpiryStep` (`/cleanup`) |
 | Stable content hash | `contentHash`, `stableStringify` (`/hash`) |
 | Tenant config | `resolveTenantConfig` (`/tenant`) |
 | Standard Schema (zod, valibot) check | `validateStandardSchema` (`/schema`) |

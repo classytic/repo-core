@@ -11,7 +11,7 @@
  * capability is reported as a skipped group naming it; a declared one without a fixture fails.
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { RepoCapabilities } from '../repository/capabilities.js';
 
